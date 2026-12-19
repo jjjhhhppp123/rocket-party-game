@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>火箭發射</title>
+<style>
+:root{
+  --night:#0a0d2c;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--night);font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overflow:hidden;display:grid;place-items:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:relative;height:100dvh;width:min(100vw,calc(100dvh*534/949));overflow:hidden;background:#000;container-type:size}
+#stage video,#poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+#stage video{visibility:hidden}
+#stage video.on{visibility:visible}
+#black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in-out}
+#black.on{opacity:1}
+/* plain square button: one picture per label, top half = up, bottom half = pressed */
+#push{position:absolute;left:50%;translate:-50% 0;bottom:max(1.6cqh,env(safe-area-inset-bottom));width:calc(176/949*100cqh);aspect-ratio:176/74;padding:0;border:0;cursor:pointer;
+  background:url(media/btn_load.png) 0 0/100% 200% no-repeat;image-rendering:pixelated;font-size:0;transition:opacity .35s;touch-action:none}
+#push[data-label=go]{background-image:url(media/btn_go.png)}
+#push[data-label=again]{background-image:url(media/btn_again.png)}
+#push.down{background-position-y:100%}
+#push:disabled{cursor:default;opacity:.6}
+#push.off{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s .12s,visibility 0s .5s}
+#push:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#km{position:absolute;left:50%;translate:-50% 0;top:calc(36/949*100cqh);width:calc(534/949*100cqh);height:calc(96/949*100cqh);image-rendering:pixelated;pointer-events:none;opacity:0;transition:opacity .3s}
+#sum{position:absolute;left:50%;translate:-50% 0;top:calc(136/949*100cqh);width:calc(534/949*100cqh);height:calc(80/949*100cqh);image-rendering:pixelated;pointer-events:none;opacity:0;transition:opacity .4s}
+#km.on,#flame.on,#sum.on{opacity:1}
+#flame{position:absolute;left:50%;translate:-50% 0;top:calc(781/949*100cqh);width:calc(374/949*100cqh);height:calc(168/949*100cqh);image-rendering:pixelated;pointer-events:none;opacity:0}
+</style>
+</head>
+<body>
+<main id="stage">
+  <img id="poster" src="media/poster.png" alt="">
+  <video id="v-idle" muted playsinline loop></video>
+  <video id="v-flight" muted playsinline></video>
+  <video id="v-stars" muted playsinline loop></video>
+  <video id="v-mars" muted playsinline></video>
+  <video id="v-base" muted playsinline loop></video>
+  <canvas id="flame" width="374" height="168"></canvas>
+  <div id="black"></div>
+  <canvas id="km" width="534" height="96" role="img" aria-label="飛行公里數"></canvas>
+  <canvas id="sum" width="534" height="80" role="img"></canvas>
+  <button id="push" disabled>載入中</button>
+</main>
+<script>
+const $=id=>document.getElementById(id), push=$('push'), black=$('black');
+const V={}; for(const k of ['idle','flight','stars','mars','base']) V[k]=$('v-'+k);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let state='load', cur=null;
+
+for(const n of ['go','again']) new Image().src='media/btn_'+n+'.png';        // ready before they are needed
+async function load(){
+  let done=0; const names=Object.keys(V);
+  await Promise.all(names.map(async k=>{
+    let src='media/'+k+'.mp4';
+    if(location.protocol.startsWith('http')){ const r=await fetch(src); if(!r.ok) throw Error(src); src=URL.createObjectURL(await r.blob()); }
+    await new Promise((ok,no)=>{ V[k].oncanplay=()=>{V[k].oncanplay=null;ok()}; V[k].onerror=()=>no(Error(k)); V[k].preload='auto'; V[k].src=src; V[k].load(); setTimeout(ok,4000); });      // some phones never report ready before the first play
+    push.textContent='載入中 '+Math.round(++done/names.length*100)+'%';
+  }));
+  ready();
+}
+function play(k){                              // the old picture stays until the new clip shows its first frame
+  const v=V[k]; cur=v; v.currentTime=0;
+  const shown=new Promise(ok=>{
+    let did=false; const swap=()=>{ if(did) return; did=true; if(cur===v){ v.classList.add('on'); for(const o of Object.values(V)) if(o!==v){o.classList.remove('on');o.pause()} $('poster').hidden=true; } ok(); };
+    if(v.requestVideoFrameCallback){ v.requestVideoFrameCallback(swap); v.addEventListener('playing',()=>setTimeout(swap,250),{once:true}); } else v.addEventListener('playing',swap,{once:true});
+  });
+  v.play().catch(()=>{}); return shown;
+}
+function button(label,text){ push.dataset.label=label; push.textContent=text; push.disabled=false; push.classList.remove('off','down'); }
+function ready(){ state='ready'; button('go','加速'); return play('idle'); }
+
+/* ---- 手感設定：要調快慢改這裡 ---- */
+const FEEL={
+  km:200,        // 每點一下飛幾公里
+  round:25,      // 一局幾秒（從按下第一下開始算，時間到才進入火星）
+  slow:.5,       // 停手時的速度（1 = 原本動畫的速度）
+  fast:2.2,      // 最快的速度
+  tap:.18,        // 每點一下增加多少速度
+  fade:1.0,      // 停手後幾秒慢下來（越大滑行越久）
+  small:[.34,.8],   // 停手時的火焰 [長度, 寬度]（1 = 原本大小）
+  big:[1.5,1.75],   // 最快時的火焰 [長度, 寬度]
+};
+let boost=0, rate=1, last=0, landing=false, began=0, drawn=0;
+let taps=0, flown=0;                                                         // the score is the number of taps; kilometres = taps x FEEL.km
+function tap(){ taps++; boost=Math.min(boost+FEEL.tap, FEEL.fast-FEEL.slow+.3) }
+
+const GLYPH={'0':'01110 10001 10001 10001 10001 10001 01110','1':'00100 01100 00100 00100 00100 00100 01110','2':'01110 10001 00001 00110 01000 10000 11111','3':'01110 10001 00001 00110 00001 10001 01110','4':'00010 00110 01010 10010 11111 00010 00010','5':'11111 10000 11110 00001 00001 10001 01110','6':'01110 10000 11110 10001 10001 10001 01110','7':'11111 00001 00010 00100 00100 00100 00100','8':'01110 10001 10001 01110 10001 10001 01110','9':'01110 10001 10001 01111 00001 00001 01110',',':'00 00 00 00 00 01 10','k':'1000 1001 1010 1100 1010 1001 1001','m':'00000 00000 11110 10101 10101 10101 10101'};
+const pen=$('km').getContext('2d'); let shownKm=null;
+function cells(text,q){ let x=0; const out=[]; for(const c of text){ const rows=GLYPH[c].split(' '); rows.forEach((r,y)=>[...r].forEach((b,i)=>{ if(b==='1') out.push([(x+i)*q,y*q]) })); x+=rows[0].length+1 } return [out,(x-1)*q] }
+function drawKm(n){                              // thousands big, the fast last three digits small
+  n=Math.floor(n); const text=n.toLocaleString('en-US'); if(text===shownKm) return; shownKm=text;
+  const big=String(Math.floor(n/1000)), rest=','+String(n%1000).padStart(3,'0');
+  const [a,w]=cells(big,8),[b,v]=cells(rest,6),[c,z]=cells('km',4), x=Math.round((534-w-8-v-10-z)/2), y=10;
+  const all=[...a.map(([i,j])=>[x+i,y+j,8]),...b.map(([i,j])=>[x+w+8+i,y+14+j,6]),...c.map(([i,j])=>[x+w+8+v+10+i,y+28+j,4])];
+  pen.clearRect(0,0,534,96);
+  for(const [col,g,drop] of [['#1c183e',4,9],['#b0b7c8',1,5],['#ffffff',1,0]]){ pen.fillStyle=col; for(const [i,j,q] of all) pen.fillRect(i-g,j-g,q+g*2,q+g*2+drop) }   // dark rim, grey thickness, white face
+}
+const wTap=new Image(), wTimes=new Image(); wTap.src='media/w_tap.png'; wTimes.src='media/w_times.png';
+function drawSum(n){                             // 共點 N 下
+  const c=$('sum'), g=c.getContext('2d'), [a,w]=cells(String(n),7), x=Math.round((534-wTap.width-wTimes.width-w-16)/2), y=8, l=x+wTap.width+8;
+  c.setAttribute('aria-label','共點 '+n+' 下'); g.clearRect(0,0,534,80); g.drawImage(wTap,x,6); g.drawImage(wTimes,l+w+8,6);
+  for(const [col,e,drop] of [['#1c183e',4,9],['#b0b7c8',1,5],['#ffffff',1,0]]){ g.fillStyle=col; for(const [i,j] of a) g.fillRect(l+i-e,y+j-e,7+e*2,7+e*2+drop) }
+}
+// the flame is its own layer: 38-frame loop, longer and wider with speed, short and thin when slow
+const FW=234, FH=379, SWAP=126/25, fire=new Image(), cap=new Image(); fire.src='media/flame.png'; cap.src='media/flame_cap.png';
+const fp=$('flame').getContext('2d'); let ft=0, size=1;
+function drawFlame(dt){
+  const v=V.flight, t=v.currentTime, show=(cur===v&&t>=SWAP-.12)||(cur===V.stars)||(cur===V.mars&&!V.mars.classList.contains('on'));
+  $('flame').classList.toggle('on',show); if(!show){ size=1; return }
+  const r=rate, mix=(a,b,u)=>a+(b-a)*u, slow=Math.max(0,Math.min(1,(1-r)/(1-FEEL.slow))), hot=Math.max(0,Math.min(1,(r-1)/(FEEL.fast-1)));
+  const aim=1-slow+hot; if(cur!==v||t>SWAP+.08) size+=(aim-size)*(1-Math.exp(-dt/.12)); else size=1;                                   // 0 slow .. 1 normal .. 2 fastest
+  const L=size<1?mix(FEEL.small[0],1,size):mix(1,FEEL.big[0],size-1), B=size<1?mix(FEEL.small[1],1,size):mix(1,FEEL.big[1],size-1);
+  ft=cur===v&&t<SWAP+.1?Math.floor(t*25):ft+dt*25*r;
+  const n=Math.floor(ft)%38, sx=n%10*FW, sy=Math.floor(n/10)*FH, cx=187-FW/2;
+  fp.imageSmoothingEnabled=false; fp.clearRect(0,0,374,168);
+  for(let y=3;y<168;y++){                         // row by row: nozzles keep their width, the tail spreads or narrows
+    const q=Math.floor(3+(y-3)/L); if(q>=FH) break;
+    const k=Math.min(1,(y-3)/70), w=Math.round(FW/2*(1+(B-1)*k))*2; fp.drawImage(fire,sx,sy+q,FW,1,187-w/2,y,w,1); }
+  fp.drawImage(cap,0,n*8,FW,8,cx,0,FW,8);
+}
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt=Math.min(.1,(now-last)/1000); last=now;
+  if(state!=='run') return;
+  if(!landing){
+    boost*=Math.exp(-dt/FEEL.fade);
+    const want=Math.min(FEEL.fast,FEEL.slow+boost); rate+=(want-rate)*(1-Math.exp(-dt/.15));
+    const r=Math.round(rate*20)/20;
+    for(const k of ['flight','stars']) if(V[k].playbackRate!==r) V[k].playbackRate=V[k].defaultPlaybackRate=r;
+    if((now-began)/1000>=FEEL.round) finish();                               // time is up, wherever the rocket is
+  }
+  drawFlame(dt); const goal=taps*FEEL.km; flown+=(goal-flown)*(1-Math.exp(-dt/.3)); if(goal-flown<1) flown=goal; if(now-drawn>80){ drawn=now; drawKm(flown) } $('km').classList.add('on');
+}
+requestAnimationFrame(tick);
+
+let up=0;
+async function press(){
+  if(push.disabled||push.classList.contains('off')) return;
+  clearTimeout(up); push.classList.add('down');
+  if(state==='ready'){ state='run'; landing=false; began=performance.now(); taps=flown=0; $('sum').classList.remove('on'); rate=1; boost=.5; tap(); play('flight'); }
+  else if(state==='run') tap();
+  else if(state==='done'){ state='back'; push.classList.add('off'); black.classList.add('on'); await wait(1250); $('km').classList.remove('on'); $('flame').classList.remove('on'); $('sum').classList.remove('on'); await ready(); black.classList.remove('on'); }
+}
+function release(){ clearTimeout(up); up=setTimeout(()=>push.classList.remove('down'),60) }      // stays in long enough to be seen
+push.addEventListener('pointerdown',e=>{ if(e.button===0) press() });
+for(const n of ['pointerup','pointercancel']) addEventListener(n,release);
+push.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{ if(e.code==='Space'||e.code==='Enter'){ e.preventDefault(); if(!e.repeat) press() } });
+addEventListener('keyup',e=>{ if(e.code==='Space'||e.code==='Enter') release() });
+
+V.flight.onended=()=>{ if(state==='run'&&!landing) play('stars') };     // reached the top early: keep flying in the looping sky
+async function finish(){ landing=true; push.classList.add('off'); black.classList.add('on'); await wait(1300); await play('mars'); black.classList.remove('on') }   // fade out, fade in above Mars
+V.mars.onended=async()=>{ if(state!=='run') return; await play('base'); drawSum(taps); $('sum').classList.add('on'); state='done'; await wait(1200); button('again','再看一次') };
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&cur&&cur.paused&&!cur.ended) cur.play().catch(()=>{}) });
+load().catch(e=>{ console.error(e); push.style.cssText='background:#0a0d2c;width:auto;aspect-ratio:auto;padding:12px 18px;font:700 16px sans-serif;color:#fff2d6';push.textContent='動畫載入失敗，請重新整理' });
+</script>
+</body>
+</html>
