@@ -44,8 +44,17 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .push{position:absolute;left:50%;translate:-50% 0;bottom:max(1.6cqh,env(safe-area-inset-bottom));width:calc(176*var(--u));touch-action:none;transition:opacity .35s}
 .push.off{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 #again{position:absolute;left:50%;translate:-50% 0;bottom:max(2dvh,env(safe-area-inset-bottom));width:min(18.5dvh,40vw);z-index:2}
-#again[hidden],#note[hidden]{display:none}
-#note{position:absolute;z-index:2;left:50%;translate:-50% 0;bottom:3.4dvh;padding:.5em 1em;background:#fff;color:#14121e;border:4px solid #14121e;font-weight:700;font-size:max(16px,2.6dvh);white-space:nowrap}
+#again[hidden],#play[hidden],#load[hidden],#redo[hidden]{display:none}
+/* loading bar, where PLAY GAME appears when everything is ready */
+#load{position:absolute;left:50.6%;top:calc(660/941*100%);translate:-50% -50%;width:calc(560/1672*100%);display:flex;flex-direction:column;align-items:center;gap:1.4dvh}
+#bar{width:100%;height:max(22px,3.6dvh);padding:4px;background:#14121e;border:4px solid #fff;outline:4px solid #14121e}
+#bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#ffd75a 0 12px,#f59a2c 12px 14px);transition:width .25s}
+#note{padding:.35em .9em;background:#fff;color:#14121e;border:4px solid #14121e;font:700 max(16px,2.3dvh)/1.3 "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;white-space:nowrap}
+#redo{display:flex;gap:1.6dvh}
+#redo button{padding:.45em 1em;background:#fff;color:#14121e;border:4px solid #14121e;border-radius:0;box-shadow:inset 0 -5px #a8aebe;font:700 max(16px,2.3dvh)/1.5 "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#redo #yes{background:#ffd75a;box-shadow:inset 0 -5px #d99a2b}
+#redo button:active{box-shadow:none}
+#redo button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media (max-aspect-ratio:6/5){
   #stage[data-n="4"]{--h:calc(50dvh - 2px);--w:min(calc(50vw - 2px),calc(50dvh*534/949));grid-template-columns:repeat(2,var(--w))}
   #stage[data-n="4"] #again{bottom:50%;translate:-50% 50%}
@@ -65,6 +74,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
   #art{width:min(100vw,calc(100dvh*534/949));height:100dvh;aspect-ratio:auto;overflow:hidden;background-image:url(data:image/webp;base64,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)}
   #logo{display:block;position:absolute;left:50%;top:32.2%;translate:-49.3% -50%;width:99%}
   #play{left:50%;top:65%;width:60%}
+  #load{left:50%;top:65%;width:68%}
 }
 /* after PLAY: how many players, then the keys */
 #title:not([data-step=play]) #play,.menu{display:none}
@@ -103,7 +113,8 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 <section id="title" data-step="play"><div id="art">
   <picture><source media="(max-aspect-ratio:6/5)" srcset="media/title_tall.webp"><img id="bg" fetchpriority="high" src="media/title_wide.webp" alt="" draggable="false"></picture>
   <img id="logo" fetchpriority="high" src="media/title_logo.webp" alt="台南衝衝衝" draggable="false">
-  <button id="play">PLAY GAME</button>
+  <button id="play" hidden>PLAY GAME</button>
+  <div id="load" role="status"><div id="bar"><i></i></div><div id="note">載入中 0%</div><div id="redo" hidden><button id="yes">重新載入</button><button id="no">繼續等待</button></div></div>
 </div>
 <div class="menu pick"><canvas id="ask"></canvas><div class="row"><button class="btn" id="p1" data-label="solo">單人遊玩</button><button class="btn" id="p4" data-label="team">四人遊玩</button></div><button class="btn" id="help" data-label="help">教學</button></div>
 <div class="menu help"><canvas id="how"></canvas><div class="cards" id="cards"></div><div class="row"><button class="btn" id="hback" data-label="back">返回</button></div></div>
@@ -111,7 +122,6 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 </section>
 <main id="stage" data-n="1">
   <div id="clips"></div>
-  <div id="note">載入中 0%</div>
   <button class="btn" id="again" data-label="again" hidden>再看一次</button>
 </main>
 <script>
@@ -149,23 +159,23 @@ const BG=$('bg'), LOGO=$('logo'), front=Promise.all([
   seen(BG,n=>{ const q='?r='+n; BG.previousElementSibling.srcset='media/title_tall.webp'+q; BG.src='media/title_wide.webp'+q }), seen(LOGO,n=>LOGO.src='media/title_logo.webp?r='+n),
   ...['go','again','solo','team','start','back','help'].map(b=>{ const i=new Image(), u='media/btn_'+b+'.png'; i.src=u; return seen(i,()=>{ i.src=''; i.src=u }) })]);
 // every clip is downloaded in full first; a broken download is tried again, and the last tries stream straight from the address
-const BYTES={ launch: 3405422, launch4: 2358819, sky0: 373757, sky1: 379292, t0: 5392372, t1: 2289038, t2: 518024, t3: 270377, t4: 468700, t5: 374584, t6: 669431, idle: 916868, mars: 2685754, base: 895046, mars4: 2423169, base4: 629824}, got={}; let failed=false;
-// one player and four players use different take-off and landing clips: each mode waits only for its own, the rest is fetched in the menu
-const ONLY={launch:1,mars:1,base:1,launch4:4,mars4:4,base4:4}, here=new Set(), busy=new Set(); let mode=0, pics, waiting=[];
-const needs=n=>Object.keys(BYTES).filter(k=>!n||!ONLY[k]||ONLY[k]===n), full=n=>!!pics?.done&&needs(n).every(k=>here.has(k));
-const loaded=n=>new Promise(ok=>{ waiting.push([n,ok]); settle() });
-function settle(){ waiting=waiting.filter(([n,ok])=>{ if(!full(n)) return true; ok() }); if(full(mode)) $('note').hidden=true }
+const BYTES={ launch: 3405422, launch4: 2358819, sky0: 373757, sky1: 379292, t0: 5392372, t1: 2289038, t2: 518024, t3: 270377, t4: 468700, t5: 374584, t6: 669431, idle: 916868, mars: 2685754, base: 895046, mars4: 2423169, base4: 629824}, got={}; let failed=false, loading=false, asked=false, patient=false; const stops=new Set(); const CHECK=10000;
+const here=new Set(), busy=new Set(); let pics;
 function note(t){ $('note').textContent=t }
-function progress(){ if(failed) return; const all=needs(mode), sum=f=>all.reduce((x,k)=>x+f(k),0); note('載入中 '+Math.min(99,Math.floor(sum(k=>Math.min(got[k]||0,BYTES[k]))/sum(k=>BYTES[k])*100))+'%') }
-async function grab(url,k){                    // gives up when nothing arrives for 12 seconds
-  const stop=new AbortController(); let timer; const alive=()=>{ clearTimeout(timer); timer=setTimeout(()=>stop.abort(),12000) };
+let allSet=false;                               // everything is here and opened: PLAY GAME may be pressed
+function progress(){                             // 95% is the download, the rest is opening the clips
+  if(allSet) return; const all=Object.keys(BYTES), sum=f=>all.reduce((x,k)=>x+f(k),0), n=Math.min(99,Math.floor(95*sum(k=>Math.min(got[k]||0,BYTES[k]))/sum(k=>BYTES[k])+5*here.size/all.length));
+  $('bar').firstChild.style.width=n+'%'; note(asked?'載入中斷了，要重新載入嗎？':'載入中 '+n+'%');
+}
+async function grab(url,k){                    // gives up when nothing arrives for 10 seconds, then clip() asks again
+  const stop=new AbortController(); stops.add(stop); let timer; const alive=()=>{ clearTimeout(timer); timer=setTimeout(()=>stop.abort(),CHECK) };
   try{
     alive(); const r=await fetch(url,{signal:stop.signal}); if(!r.ok) throw Error(url+' '+r.status);
     if(!r.body) return await r.blob();
     const rd=r.body.getReader(), parts=[]; got[k]=0;
-    for(;;){ const {done,value}=await rd.read(); if(done) break; alive(); parts.push(value); got[k]+=value.length; progress() }
+    for(;;){ const {done,value}=await rd.read(); if(done) break; alive(); parts.push(value); got[k]+=value.length; if(asked&&!failed) question(false); progress() }
     return new Blob(parts,{type:'video/mp4'});
-  } finally{ clearTimeout(timer) }
+  } finally{ clearTimeout(timer); stops.delete(stop) }
 }
 function open(v,src,local){                     // iPhones report ready only once a clip has played, so a silent one gets a short play instead of a long wait
   return new Promise((ok,no)=>{
@@ -185,29 +195,46 @@ async function clip(k){
     }catch(e){ console.warn('retry',k,n,e&&e.message); if(n>=5) throw e; await wait(500*n) }
   }
 }
-async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?'?'+n:''); await i.decode(); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
+async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?(src.includes('?')?'&':'?')+'r='+n:''); await Promise.race([i.decode(),wait(CHECK).then(()=>{ throw Error('slow '+src) })]); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
 const SKIN={}; for(const i of [1,2,3,4]) SKIN['rocket'+i]=new Image(), SKIN['paint'+i]=new Image();      // rockets: 1P pink, 2P blue, 3P green, 4P purple; paint = only the coloured parts, laid over the clips
 const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), poster=new Image(), smoke=new Image(), spark=new Image();
 const HX=65, HY=787, HW=392, HH=136;      // smoke.png: 23 frames of the launch pad smoke, small to large
 const SX=160, SY=779, SW=206, SH=112;      // spark.png: 12 frames of the engines catching fire, then a 20-frame loop
 let painted; const ready=()=>painted??=Promise.all(Object.entries({poster,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=27'))).catch(e=>{ painted=null; throw e });      // launch pad and the four rockets, needed before anything else
 let workers=0;
-async function worker(){                         // the clips the chosen mode needs; in the menu first what both modes use, then the rest
+async function worker(){                         // the biggest clips first
   workers++;
   try{ for(;;){
-    const k=needs(mode).filter(k=>!here.has(k)&&!busy.has(k)).sort((a,b)=>!!ONLY[a]-!!ONLY[b]||BYTES[b]-BYTES[a])[0]; if(!k) return;
-    busy.add(k); try{ await clip(k); here.add(k) } finally{ busy.delete(k) } settle();
+    const k=Object.keys(BYTES).filter(k=>!here.has(k)&&!busy.has(k)).sort((a,b)=>BYTES[b]-BYTES[a])[0]; if(!k) return;
+    busy.add(k); try{ await clip(k); here.add(k) } finally{ busy.delete(k) } progress();
   } } finally{ workers-- }
 }
 async function load(){
-  failed=false; if(!full(mode)){ $('note').hidden=false; progress() }
-  await front;
+  if(loading||allSet) return; loading=true; failed=false; progress();
   try{
+    await front;
     pics??=Promise.all([...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14')),pic(smoke,'media/smoke.png?v=15'),pic(spark,'media/spark.png?v=15'),ready()]);
-    const w=[pics.then(()=>{ pics.done=true; settle() })]; for(let n=3-workers;n>0;n--) w.push(worker()); await Promise.all(w); settle();      // three clips at a time
-  }catch(e){ console.error(e); if(!pics?.done) pics=null; if(!full(mode)){ failed=true; $('note').hidden=false; note('載入失敗，點這裡重試') } }
+    const w=[pics]; for(let n=3-workers;n>0;n--) w.push(worker()); await Promise.all(w);      // three clips at a time
+    while(here.size<Object.keys(BYTES).length) await (workers?wait(100):worker()); await fourReady();      // a worker of an earlier try may still be busy
+    allSet=true; $('bar').firstChild.style.width='100%'; note('準備完成'); await wait(350); $('load').hidden=true; $('play').hidden=false;
+  }catch(e){ console.error(e); pics=null; failed=true; question(true) }
+  loading=false;
 }
-$('note').onclick=()=>{ if(failed) load() };
+function question(on){ asked=on; $('redo').hidden=!on; progress() }      // the loading stopped: the player decides
+$('yes').onclick=()=>{ question(false); for(const c of stops) c.abort(); load() };      // what has already arrived is kept
+$('no').onclick=()=>{ patient=true; question(false) };                     // wait ten more seconds
+// every ten seconds: is the loading still moving? In the menu: is every clip still there?
+const everyClip=()=>[...new Set([...Object.values(A),...Object.values(FOUR).flat()])], gone=v=>v.error||v.networkState===3;
+async function lost(){                           // a clip was dropped by the phone: open it again, and if that fails back to the bar with the question
+  try{ await Promise.all(everyClip().filter(gone).map(v=>open(v,v.src,true))) }
+  catch(e){ if(state!=='menu') return; console.warn('reopen',e.message); for(const k in A) if(gone(A[k])){ here.delete(k); got[k]=0 } copies=null; allSet=false; failed=true; step('play'); $('play').hidden=true; $('load').hidden=false; question(true) }
+}
+let before=-1;
+setInterval(()=>{
+  if(document.hidden) return; if(allSet){ if(state==='menu'&&everyClip().some(gone)) lost(); return }
+  if(failed){ if(patient){ patient=false; load() } return }
+  const now=Object.values(got).reduce((a,b)=>a+b,here.size); if(now===before&&!asked) question(true); before=now;
+},CHECK);
 
 /* ---- pixel lettering ---- */
 const GLYPH={'0':'01110 10001 10001 10001 10001 10001 01110','1':'00100 01100 00100 00100 00100 00100 01110','2':'01110 10001 00001 00110 01000 10000 11111','3':'01110 10001 00001 00110 00001 10001 01110','4':'00010 00110 01010 10010 11111 00010 00010','5':'11111 10000 11110 00001 00001 10001 01110','6':'01110 10000 11110 10001 10001 10001 01110','7':'11111 00001 00010 00100 00100 00100 00100','8':'01110 10001 10001 01110 10001 10001 01110','9':'01110 10001 10001 01111 00001 00001 01110',',':'00 00 00 00 00 01 10','k':'1000 1001 1010 1100 1010 1001 1001','m':'00000 00000 11110 10101 10101 10101 10101'};
@@ -383,11 +410,11 @@ requestAnimationFrame(tick);
 
 /* ---- a round ---- */
 async function begin(n){                         // leave the menu, show the launch pad
-  if(state!=='menu') return; state='wait'; mode=n; load();
+  if(state!=='menu') return; state='wait';
   for(;;) try{ await ready(); break }catch(e){ await wait(1000) }
   stage.dataset.n=n; for(const p of players) p.el.remove(); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el)); const widest=Math.max(...players.map(p=>+p.badge.style.getPropertyValue('--W'))); for(const p of players) p.badge.style.setProperty('--M',widest);
   title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; document.activeElement.blur();
-  await loaded(n); if(n===4) await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
+  await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
   if(n===1){ state='ready'; return }             // one player: the first press starts the clock
   state='count'; await wait(700); for(const k of [3,2,1]){ for(const p of players) p.say(k); play('count'); await wait(900) }
   for(const p of players) p.say(); go();
@@ -421,7 +448,7 @@ async function land(p,rank){                     // everybody goes dark together
 async function menu(){                           // back to choosing the players
   if(state!=='done') return; state='leave'; $('again').hidden=true; for(const p of players) p.push.classList.add('off');
   step('pick'); title.hidden=false; title.offsetWidth; title.classList.remove('out'); await wait(500); title.classList.remove('dim');
-  for(const p of players){ p.scene=''; p.now.pause() } state='menu'; mode=0; load();
+  for(const p of players){ p.scene=''; p.now.pause() } state='menu';
 }
 $('again').onclick=menu;
 
@@ -479,7 +506,7 @@ const who=c=>players.length===1?(c==='Space'||c==='Enter'?players[0]:null):playe
 addEventListener('keydown',e=>{
   if(state==='menu'){
     if(asking>=0){ e.preventDefault(); if(!e.repeat) setKey(e.code) }
-    else if(title.dataset.step==='play'&&(e.code==='Space'||e.code==='Enter')){ e.preventDefault(); if(!e.repeat){ play('click'); step('pick') } }
+    else if(title.dataset.step==='play'&&allSet&&(e.code==='Space'||e.code==='Enter')){ e.preventDefault(); if(!e.repeat){ play('click'); step('pick') } }
     else if(title.dataset.step==='help'&&(e.code==='Space'||e.code==='Enter')&&!e.target.closest('button')){ e.preventDefault(); if(!e.repeat){ play('click'); step('pick') } }
     return }
   if(e.ctrlKey||e.altKey||e.metaKey) return;
