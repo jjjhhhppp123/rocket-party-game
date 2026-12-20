@@ -5,35 +5,46 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>台南衝衝衝</title>
 <style>
-:root{
-  --night:#0a0d2c;
-}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{background:var(--night);font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overflow:hidden;display:grid;place-items:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-#stage{position:relative;height:100dvh;width:min(100vw,calc(100dvh*534/949));overflow:hidden;background:#000;container-type:size}
-#stage video,#poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
-#world{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;visibility:hidden}
-#world.on{visibility:visible}
-#stage video{visibility:hidden}
-#stage video.on{visibility:visible}
-#black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in-out}
-#black.on{opacity:1}
+body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;display:grid;place-content:center;--w:min(100vw,calc(100dvh*534/949));--h:100dvh}
+#stage[data-n="4"]{--w:min(calc(25vw - 3px),calc(100dvh*534/949));grid-template-columns:repeat(4,var(--w));gap:4px}
+#clips{position:absolute;left:50%;top:0;width:calc(100dvh*534/949);height:100%;translate:-50% 0;visibility:hidden;pointer-events:none}
+#clips video{position:absolute;inset:0;width:100%;height:100%}
+/* one window per player; --u = one drawing pixel */
+.panel{position:relative;width:var(--w);height:var(--h);overflow:hidden;background:#000 url(media/poster.png) center/cover;container-type:size;--u:min(calc(100cqh/949),calc(100cqw/400));--top:36}
+#stage[data-n="4"] .panel{--top:78}
+.panel canvas{position:absolute;left:50%;translate:-50% 0;image-rendering:pixelated;pointer-events:none}
+.panel .view{inset:0;translate:none;width:100%;height:100%;object-fit:cover}
+.panel .flame{top:calc(781/949*100cqh);width:calc(374/949*100cqh);height:calc(168/949*100cqh);opacity:0}
+.black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in-out}
+#stage.dark .black{opacity:1}
+.panel .km{top:calc(var(--top)*var(--u));width:calc(534*var(--u));height:calc(96*var(--u));opacity:0;transition:opacity .3s}
+.panel .sum{top:calc((var(--top) + 96)*var(--u));width:calc(534*var(--u));height:calc(80*var(--u));opacity:0;transition:opacity .3s}
+.panel .km.on,.panel .flame.on,.panel .sum.on{opacity:1}
+.panel .tag{top:calc(12*var(--u));height:calc(56*var(--u))}
+.panel .word{top:calc((var(--top) + 186)*var(--u));height:calc(168*var(--u))}
+#stage[data-n="1"] .tag{display:none}
 /* plain square button: one picture per label, top half = up, bottom half = pressed */
-#push{position:absolute;left:50%;translate:-50% 0;bottom:max(1.6cqh,env(safe-area-inset-bottom));width:calc(176/949*100cqh);aspect-ratio:176/74;padding:0;border:0;cursor:pointer;
-  background:url(media/btn_load.png) 0 0/100% 200% no-repeat;image-rendering:pixelated;font-size:0;transition:opacity .35s;touch-action:none}
-#push[data-label=go]{background-image:url(media/btn_go.png)}
-#push[data-label=again]{background-image:url(media/btn_again.png)}
-#push.down{background-position-y:100%}
-#push:disabled{visibility:hidden}
-#note{position:absolute;left:50%;translate:-50% 0;bottom:3.4cqh;padding:.5em 1em;background:#fff;color:#14121e;border:4px solid #14121e;font-weight:700;font-size:max(16px,2.6cqh);white-space:nowrap}
-#note[hidden]{display:none}
-#push.off{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s .12s,visibility 0s .5s}
-#push:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#km{position:absolute;left:50%;translate:-50% 0;top:calc(36/949*100cqh);width:calc(534/949*100cqh);height:calc(96/949*100cqh);image-rendering:pixelated;pointer-events:none;opacity:0;transition:opacity .3s}
-#sum{position:absolute;left:50%;translate:-50% 0;top:calc(136/949*100cqh);width:calc(534/949*100cqh);height:calc(80/949*100cqh);image-rendering:pixelated;pointer-events:none;opacity:0;transition:opacity .4s}
-#km.on,#flame.on,#sum.on{opacity:1}
-#flame{position:absolute;left:50%;translate:-50% 0;top:calc(781/949*100cqh);width:calc(374/949*100cqh);height:calc(168/949*100cqh);image-rendering:pixelated;pointer-events:none;opacity:0}
+.btn{aspect-ratio:176/74;padding:0;border:0;cursor:pointer;background:0 0/100% 200% no-repeat;image-rendering:pixelated;font-size:0;touch-action:manipulation}
+.btn.down,.menu .btn:active{background-position-y:100%}
+.btn:focus-visible,.key:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[data-label=go]{background-image:url(media/btn_go.png)}
+[data-label=again]{background-image:url(media/btn_again.png)}
+[data-label="1p"]{background-image:url(media/btn_1p.png)}
+[data-label="4p"]{background-image:url(media/btn_4p.png)}
+[data-label=start]{background-image:url(media/btn_start.png)}
+[data-label=back]{background-image:url(media/btn_back.png)}
+.push{position:absolute;left:50%;translate:-50% 0;bottom:max(1.6cqh,env(safe-area-inset-bottom));width:calc(176*var(--u));touch-action:none;transition:opacity .35s}
+.push.off{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+#again{position:absolute;left:50%;translate:-50% 0;bottom:max(2dvh,env(safe-area-inset-bottom));width:min(18.5dvh,40vw);z-index:2}
+#again[hidden],#note[hidden]{display:none}
+#note{position:absolute;z-index:2;left:50%;translate:-50% 0;bottom:3.4dvh;padding:.5em 1em;background:#fff;color:#14121e;border:4px solid #14121e;font-weight:700;font-size:max(16px,2.6dvh);white-space:nowrap}
+@media (max-aspect-ratio:6/5){
+  #stage[data-n="4"]{--h:calc(50dvh - 2px);--w:min(calc(50vw - 2px),calc(50dvh*534/949));grid-template-columns:repeat(2,var(--w))}
+  #stage[data-n="4"] #again{bottom:50%;translate:-50% 50%}
+}
 /* title page: wide picture on computers, tall one on phones */
 #title{position:fixed;inset:0;z-index:10;background:#000;overflow:hidden;transition:opacity .5s}
 #title[hidden]{display:none}
@@ -50,43 +61,68 @@ body{background:var(--night);font-family:"Microsoft JhengHei","PingFang TC","Not
   #logo{display:block;position:absolute;left:50%;top:32.2%;translate:-49.3% -50%;width:99%}
   #play{left:50%;top:65%;width:60%}
 }
+/* after PLAY: how many players, then the keys */
+#title:not([data-step=play]) #play,.menu{display:none}
+#title[data-step=pick] .pick,#title[data-step=keys] .keys{display:flex}
+.menu{--m:min(1dvh,1.3vw);position:absolute;left:0;right:0;bottom:5dvh;flex-direction:column;align-items:center;gap:calc(1.8*var(--m));transition:opacity .5s}
+.pick{bottom:17dvh;gap:calc(3*var(--m))}
+#title.dim .menu{opacity:0}
+.menu canvas{height:calc(7*var(--m))}
+.menu .hint{height:calc(5.6*var(--m))}
+.row{display:flex;gap:calc(3*var(--m))}
+.pick .btn{width:calc(29*var(--m))}
+.keys .btn{width:calc(22*var(--m))}
+.slot{display:flex;flex-direction:column;align-items:center;gap:calc(.6*var(--m))}
+.slot canvas{height:calc(5.4*var(--m))}
+.key{width:calc(13*var(--m));height:calc(11.5*var(--m));padding:0 4%;border:calc(.6*var(--m)) solid #14121e;background:#fff;box-shadow:inset 0 calc(-1.3*var(--m)) #a8aebe;cursor:pointer;display:grid;place-items:center}
+.key canvas{height:calc(7*var(--m));max-width:100%;object-fit:contain;translate:0 calc(-.5*var(--m))}
+.key.wait{background:#ffd75a;box-shadow:inset 0 calc(-1.3*var(--m)) #d89a20}
+@media (max-aspect-ratio:6/5){ .pick{bottom:27dvh} .keys{bottom:17dvh} .menu{--m:min(1dvh,1.45vw)} }
 </style>
 </head>
 <body>
-<section id="title"><div id="art">
+<section id="title" data-step="play"><div id="art">
   <picture><source media="(max-aspect-ratio:6/5)" srcset="media/title_tall.webp"><img id="bg" src="media/title_wide.webp" alt="" draggable="false"></picture>
   <img id="logo" src="media/title_logo.webp" alt="台南衝衝衝" draggable="false">
   <button id="play">PLAY GAME</button>
-</div></section>
-<main id="stage">
-  <img id="poster" src="media/poster.png" alt="">
-  <video id="v-idle" muted playsinline loop></video>
-  <video id="v-launch" muted playsinline></video>
-  <video id="v-mars" muted playsinline></video>
-  <video id="v-base" muted playsinline loop></video>
-  <div id="tiles"></div>
-  <canvas id="world" width="534" height="949"></canvas>
-  <canvas id="flame" width="374" height="168"></canvas>
-  <div id="black"></div>
-  <canvas id="km" width="534" height="96" role="img" aria-label="飛行公里數"></canvas>
-  <canvas id="sum" width="534" height="80" role="img"></canvas>
+</div>
+<div class="menu pick"><canvas id="ask"></canvas><div class="row"><button class="btn" id="p1" data-label="1p">1P</button><button class="btn" id="p4" data-label="4p">4P</button></div></div>
+<div class="menu keys"><div class="row" id="slots"></div><canvas class="hint" id="hint"></canvas><div class="row"><button class="btn" id="back" data-label="back">返回</button><button class="btn" id="start" data-label="start">開始</button></div></div>
+</section>
+<main id="stage" data-n="1">
+  <div id="clips"></div>
   <div id="note">載入中 0%</div>
-  <button id="push" disabled>載入中</button>
+  <button class="btn" id="again" data-label="again" hidden>再看一次</button>
 </main>
 <script>
-const $=id=>document.getElementById(id), push=$('push'), black=$('black');
-const V={}; for(const k of ['idle','launch','mars','base']) V[k]=$('v-'+k);
-const T={};                                    // the journey: a tall scroll of nine pieces, each moving by itself at its own steady speed
-for(const k of ['sky0', 'sky1', 't0', 't1', 't2', 't3', 't4', 't5', 't6']){ const v=T[k]=document.createElement('video'); v.muted=v.loop=v.playsInline=true; v.setAttribute('muted',''); v.setAttribute('playsinline',''); $('tiles').append(v) }
-const A={...V,...T};
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-let state='load', cur=null;
+/* ---- 手感設定：要調快慢改這裡 ---- */
+const FEEL={
+  km:200,        // 每點一下飛幾公里
+  round:25,      // 一局幾秒（從按下第一下開始算，時間到才進入火星）
+  slow:.5,       // 停手時的速度（1 = 原本動畫的速度）
+  fast:2.2,      // 最快的速度
+  tap:.18,        // 每點一下增加多少速度
+  fade:1.0,      // 停手後幾秒慢下來（越大滑行越久）
+  small:[.34,.8],   // 停手時的火焰 [長度, 寬度]（1 = 原本大小）
+  big:[1.5,1.75],   // 最快時的火焰 [長度, 寬度]
+};
 
-for(const n of ['go','again']) new Image().src='media/btn_'+n+'.png';        // ready before they are needed
+const KEYS=['KeyA','KeyF','KeyJ','KeyL'];      // 4P 預設按鍵（遊戲裡可以自己改）
+
+const $=id=>document.getElementById(id), stage=$('stage'), title=$('title'), wait=ms=>new Promise(r=>setTimeout(r,ms));
+const clipEl=()=>{ const v=document.createElement('video'); v.muted=v.playsInline=true; v.setAttribute('muted',''); v.setAttribute('playsinline',''); $('clips').append(v); return v };
+const V={}; for(const k of ['idle','launch','launch4','mars','base']) V[k]=clipEl(); V.idle.loop=V.base.loop=true;
+const T={};                                    // the journey: a tall scroll of nine pieces, each moving by itself at its own steady speed, shared by all players
+for(const k of ['sky0','sky1','t0','t1','t2','t3','t4','t5','t6']){ T[k]=clipEl(); T[k].loop=true }
+const A={...V,...T}, FOUR=[V.launch4,clipEl(),clipEl(),clipEl()];        // each of four players has an own take-off clip (half size)
+let state='menu', scene='', players=[], landing=false, began=0, last=0;   // state: menu, wait, ready, count, run, done
+
+/* ---- loading ---- */
+for(const n of ['go','again','1p','4p','start','back']) new Image().src='media/btn_'+n+'.png';
 // every clip is downloaded in full first; a broken download is tried again, and the last tries stream straight from the address
-const BYTES={launch: 3405422, sky0: 373757, sky1: 379292, t0: 5392372, t1: 2289038, t2: 518024, t3: 270377, t4: 468700, t5: 374584, t6: 669431, idle: 916868, mars: 2685754, base: 895046}, got={}; let failed=false;
-function progress(){ if(state!=='load'||failed) return; const all=Object.values(BYTES).reduce((x,y)=>x+y), now=Object.entries(got).reduce((x,[k,v])=>x+Math.min(v,BYTES[k]),0); note('載入中 '+Math.min(99,Math.floor(now/all*100))+'%') }
-function note(t){ $('note').textContent=t; push.textContent=t }
+const BYTES={ launch: 3405422, launch4: 2358819, sky0: 373757, sky1: 379292, t0: 5392372, t1: 2289038, t2: 518024, t3: 270377, t4: 468700, t5: 374584, t6: 669431, idle: 916868, mars: 2685754, base: 895046}, got={}; let failed=false, allIn; const loaded=new Promise(r=>allIn=r);
+function note(t){ $('note').textContent=t }
+function progress(){ if(failed) return; const all=Object.values(BYTES).reduce((x,y)=>x+y), now=Object.entries(got).reduce((x,[k,v])=>x+Math.min(v,BYTES[k]),0); note('載入中 '+Math.min(99,Math.floor(now/all*100))+'%') }
 async function grab(url,k){                    // gives up when nothing arrives for 12 seconds
   const stop=new AbortController(); let timer; const alive=()=>{ clearTimeout(timer); timer=setTimeout(()=>stop.abort(),12000) };
   try{
@@ -115,131 +151,186 @@ async function clip(k){
   }
 }
 async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?'?'+n:''); await i.decode(); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
+const rocket=new Image(), fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image();
 async function load(){
-  failed=false; state='load'; push.disabled=true; push.dataset.label='load'; note('載入中 0%');
+  failed=false; note('載入中 0%');
   try{
-    const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };
-    await Promise.all([worker(),worker(),worker(),...Object.entries({rocket,flame:fire,flame_cap:cap}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);      // three clips at a time
-    $('note').hidden=true; ready();
+    const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
+    await Promise.all([worker(),worker(),worker(),...Object.entries({rocket,flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);
+    await Promise.all(FOUR.slice(1).map(v=>open(v,V.launch4.src)));
+    $('note').hidden=true; allIn();
   }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
 $('note').onclick=()=>{ if(failed) load() };
-function play(k){                              // the old picture stays until the new clip shows its first frame
-  const v=V[k]; cur=v; v.currentTime=0;
-  const shown=new Promise(ok=>{
-    let did=false; const swap=()=>{ if(did) return; did=true; if(cur===v){ land(); v.classList.add('on'); for(const o of Object.values(V)) if(o!==v){o.classList.remove('on');o.pause()} $('poster').hidden=true; } ok(); };
-    if(v.requestVideoFrameCallback){ v.requestVideoFrameCallback(swap); v.addEventListener('playing',()=>setTimeout(swap,250),{once:true}); } else v.addEventListener('playing',swap,{once:true});
-  });
-  v.play().catch(()=>{}); return shown;
-}
-function button(label,text){ push.dataset.label=label; push.textContent=text; push.disabled=false; push.classList.remove('off','down'); }
-function ready(){ state='ready'; button('go','加速'); return play('idle'); }
 
-/* ---- 手感設定：要調快慢改這裡 ---- */
-const FEEL={
-  km:200,        // 每點一下飛幾公里
-  round:25,      // 一局幾秒（從按下第一下開始算，時間到才進入火星）
-  slow:.5,       // 停手時的速度（1 = 原本動畫的速度）
-  fast:2.2,      // 最快的速度
-  tap:.18,        // 每點一下增加多少速度
-  fade:1.0,      // 停手後幾秒慢下來（越大滑行越久）
-  small:[.34,.8],   // 停手時的火焰 [長度, 寬度]（1 = 原本大小）
-  big:[1.5,1.75],   // 最快時的火焰 [長度, 寬度]
-};
-let boost=0, rate=1, last=0, landing=false, began=0, drawn=0;
-let taps=0, flown=0;                                                         // the score is the number of taps; kilometres = taps x FEEL.km
-function tap(){ taps++; boost=Math.min(boost+FEEL.tap, FEEL.fast-FEEL.slow+.3) }
-
+/* ---- pixel lettering ---- */
 const GLYPH={'0':'01110 10001 10001 10001 10001 10001 01110','1':'00100 01100 00100 00100 00100 00100 01110','2':'01110 10001 00001 00110 01000 10000 11111','3':'01110 10001 00001 00110 00001 10001 01110','4':'00010 00110 01010 10010 11111 00010 00010','5':'11111 10000 11110 00001 00001 10001 01110','6':'01110 10000 11110 10001 10001 10001 01110','7':'11111 00001 00010 00100 00100 00100 00100','8':'01110 10001 10001 01110 10001 10001 01110','9':'01110 10001 10001 01111 00001 00001 01110',',':'00 00 00 00 00 01 10','k':'1000 1001 1010 1100 1010 1001 1001','m':'00000 00000 11110 10101 10101 10101 10101'};
-const pen=$('km').getContext('2d'); let shownKm=null;
 function cells(text,q){ let x=0; const out=[]; for(const c of text){ const rows=GLYPH[c].split(' '); rows.forEach((r,y)=>[...r].forEach((b,i)=>{ if(b==='1') out.push([(x+i)*q,y*q]) })); x+=rows[0].length+1 } return [out,(x-1)*q] }
-function drawKm(n){                              // thousands big, the fast last three digits small
-  n=Math.floor(n); const text=n.toLocaleString('en-US'); if(text===shownKm) return; shownKm=text;
-  const big=String(Math.floor(n/1000)), rest=','+String(n%1000).padStart(3,'0');
-  const [a,w]=cells(big,8),[b,v]=cells(rest,6),[c,z]=cells('km',4), x=Math.round((534-w-8-v-10-z)/2), y=10;
-  const all=[...a.map(([i,j])=>[x+i,y+j,8]),...b.map(([i,j])=>[x+w+8+i,y+14+j,6]),...c.map(([i,j])=>[x+w+8+v+10+i,y+28+j,4])];
-  pen.clearRect(0,0,534,96);
-  for(const [col,g,drop] of [['#1c183e',4,9],['#b0b7c8',1,5],['#ffffff',1,0]]){ pen.fillStyle=col; for(const [i,j,q] of all) pen.fillRect(i-g,j-g,q+g*2,q+g*2+drop) }   // dark rim, grey thickness, white face
+function inked(g,list){ for(const [col,e,drop] of [['#1c183e',4,9],['#b0b7c8',1,5],['#ffffff',1,0]]){ g.fillStyle=col; for(const [i,j,q] of list) g.fillRect(i-e,j-e,q+e*2,q+e*2+drop) } }   // dark rim, grey thickness, white face
+function letters(c,text,size,rim=true,box=''){   // any text as hard-edged pixels; box = a key name in a white square after it
+  const font='900 '+size+'px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif', P=rim?6:1, g=c.getContext('2d',{willReadFrequently:true});
+  const mask=(t,col)=>{ const m=document.createElement('canvas'), x=m.getContext('2d',{willReadFrequently:true}); x.font=font; m.width=Math.ceil(x.measureText(t).width)+2; m.height=Math.ceil(size*1.3); x.font=font; x.textBaseline='middle'; x.fillStyle=col; x.fillText(t,1,m.height/2); const d=x.getImageData(0,0,m.width,m.height); for(let i=3;i<d.data.length;i+=4) d.data[i]=d.data[i]>110?255:0; x.putImageData(d,0,0); return m };
+  const face=mask(text,rim?'#fff':'#14121e'), k=box&&mask(box,'#14121e'), kw=k?Math.max(k.width+12,size+8):0;
+  c.width=face.width+P*2+(k?kw+10:0); c.height=face.height+P*2;
+  if(rim){ const dark=mask(text,'#1c183e'); for(let y=-4;y<=6;y++) for(let x=-4;x<=4;x++) g.drawImage(dark,P+x,P+y-1) }
+  g.drawImage(face,P,P-1);
+  if(k){ const x=P*2+face.width+2, h=face.height-2; g.fillStyle='#1c183e'; g.fillRect(x-4,P-4,kw+8,h+8); g.fillStyle='#fff'; g.fillRect(x,P,kw,h); g.drawImage(k,Math.round(x+(kw-k.width)/2),P-1) }
+  c.setAttribute('role','img'); c.setAttribute('aria-label',text+(box?' '+box:''));
 }
-const wTap=new Image(), wTimes=new Image(); wTap.src='media/w_tap.png'; wTimes.src='media/w_times.png';
-function drawSum(n){                             // 共點 N 下
-  const c=$('sum'), g=c.getContext('2d'), [a,w]=cells(String(n),7), x=Math.round((534-wTap.width-wTimes.width-w-16)/2), y=8, l=x+wTap.width+8;
-  c.setAttribute('aria-label','共點 '+n+' 下'); g.clearRect(0,0,534,80); g.drawImage(wTap,x,6); g.drawImage(wTimes,l+w+8,6);
-  for(const [col,e,drop] of [['#1c183e',4,9],['#b0b7c8',1,5],['#ffffff',1,0]]){ g.fillStyle=col; for(const [i,j] of a) g.fillRect(l+i-e,y+j-e,7+e*2,7+e*2+drop) }
-}
-// ---- the journey: taps move the scroll, the whale, galaxy and stars in it keep their own time ----
+
+/* ---- players ---- */
 const TRACK=[4976,4964,4952,4940,4927,4915,4902,4889,4876,4863,4850,4837,4823,4810,4796,4782,4768,4754,4740,4726,4712,4698,4683,4669,4654,4639,4625,4610,4595,4580,4565,4549,4534,4519,4503,4487,4472,4456,4440,4424,4408,4391,4375,4359,4342,4326,4309,4292,4275,4258,4241,4224,4207,4190,4174,4157,4141,4125,4108,4092,4077,4061,4045,4030,4014,3999,3984,3969,3954,3939,3924,3910,3895,3881,3866,3852,3838,3825,3811,3797,3784,3770,3757,3744,3731,3718,3705,3692,3679,3666,3653,3640,3627,3614,3601,3588,3575,3562,3549,3536,3523,3510,3497,3484,3471,3458,3445,3432,3419,3406,3393,3380,3367,3354,3341,3328,3315,3302,3289,3276,3263,3250,3237,3224,3211,3198,3185,3172,3159,3146,3133,3120,3107,3094,3081,3068,3055,3042,3029,3016,3003,2990,2977,2964,2951,2938,2925,2912,2899,2886,2873,2860,2847,2834,2821,2808,2795,2782,2769,2756,2743,2730,2717,2704,2691,2678,2665,2652,2639,2626,2613,2600,2587,2574,2561,2548,2535,2522,2509,2496,2483,2470,2457,2444,2431,2418,2405,2392,2379,2366,2353,2340,2327,2314,2301,2288,2275,2262,2249,2236,2223,2210,2197,2184,2172,2159,2146,2134,2121,2109,2097,2084,2072,2060,2048,2036,2024,2012,2001,1989,1978,1966,1955,1944,1933,1922,1911,1901,1890,1879,1869,1859,1848,1838,1828,1818,1809,1799,1789,1780,1770,1761,1752,1743,1734,1725,1716,1707,1698,1690,1681,1673,1664,1656,1648,1640,1632,1624,1616,1608,1600,1593,1585,1577,1570,1562,1555,1548,1540,1533,1526,1519,1512,1505,1498,1491,1484,1477,1470,1464,1457,1450,1443,1437,1430,1424,1417,1411,1404,1398,1391,1385,1379,1372,1366,1359,1353,1347,1341,1334,1328,1322,1316,1309,1303,1297,1291,1284,1278,1272,1266,1259,1253,1247,1241,1234,1228,1222,1216,1209,1203,1197,1191,1184,1178,1172,1166,1159,1153,1147,1141,1134,1128,1122,1116,1109,1103,1097,1091,1085,1078,1072,1066,1060,1053,1047,1041,1035,1028,1022,1016,1010,1003,997,991,985,978,972,966,960,953,947,941,935,928,922,916,910,903,897,891,885,878,872,866,860,854,847,841,835,829,822,816,810,804,797,791,785,779,772,766,760,754,747,741,735,729,722,716,710,704,697,691,685,679,672,666,660,654,647,641,635,629,622,616,610,604,598,591,585,579,573,566,560,554,548,541,535,529,523,516,510,504,498,491,485,479,473,466,460,454,448,441,435,429,423,416,410,404,398,391,385,379,373,367,360,354,348,342,335,329,323,317,310,304,298,292,285,279,273,267,260,254,248,242,235,229,223,217,210,204,198,192,185,179,173,167,160,154,148,142,136,129,123,117,111,104,98,92,86,79,73,67,61,54,48,42,36,29,23,17,11,4,-2,-8,-14,-21,-27,-33,-39,-46,-52,-58,-64,-71,-77,-83,-89,-95,-102,-108,-114,-120,-127,-133,-139,-145,-152,-158,-164,-170,-177,-183,-189,-195,-202,-208,-214,-220,-227,-233,-239,-245,-252,-258,-264,-270,-277,-283,-289,-295,-302,-308,-314,-320,-327,-333,-339,-345,-351,-358,-364,-370,-376,-383,-389,-395,-401,-408,-414,-420,-426,-433,-439,-445,-451,-458,-464,-470,-476,-483,-489,-495,-501,-508,-514,-520,-526,-533,-539,-545,-551,-558,-564,-570,-576,-582,-589,-595,-601,-607,-614,-620,-626,-632,-639,-645,-651,-657,-664,-670,-676,-682,-689,-695,-701,-707,-714,-720,-726,-732,-739,-745,-751,-757,-764,-770,-776,-782,-789,-795,-801,-807,-813,-820,-826,-832,-838,-845,-851,-857,-863,-870,-876,-882,-888,-895,-901,-907,-913,-920,-926,-932,-938,-945,-951,-957,-963,-970,-976,-982,-988,-995,-1001,-1007,-1013,-1020,-1026,-1032,-1038,-1044,-1051,-1057,-1063,-1069,-1076,-1082,-1088,-1094,-1101,-1107,-1113,-1119,-1126,-1132,-1138,-1144,-1151,-1157,-1163,-1169,-1176,-1182,-1188,-1194,-1201,-1207,-1213,-1219,-1226,-1232,-1238,-1244,-1251,-1257,-1263,-1269,-1276,-1282,-1288,-1294,-1300,-1307,-1313,-1319,-1325,-1332,-1338,-1344,-1350,-1357,-1363,-1369,-1375,-1382,-1388,-1394,-1400,-1407,-1413,-1419,-1425,-1432,-1438,-1444,-1450,-1457,-1463,-1469,-1475,-1482,-1488,-1494,-1500,-1507,-1513,-1519,-1525,-1531,-1538,-1544,-1550,-1556,-1563,-1569,-1575,-1581,-1588,-1594,-1600,-1606], FROM=190, TO=960, GLIDE=949/152, SWITCH=200, TILE=949;     // TRACK = scroll position for every step of the flight
-const world=$('world').getContext('2d',{alpha:false}), rocket=new Image(); let flying=false, pos=0;
 function where(p){ if(p>=TO) return Math.round(TRACK[TO-FROM]-GLIDE*(p-TO)); const i=Math.max(0,p-FROM), a=Math.floor(i); return Math.round(TRACK[a]+(TRACK[a+1]-TRACK[a])*(i-a)) }
 const piece=y=>y<-TILE?'sky0':y<0?'sky1':'t'+y/TILE, under=(v,f)=>{ for(let y=Math.floor(v/TILE)*TILE;y<v+TILE;y+=TILE) f(piece(y),y) };
-function rollTiles(v,now){                       // only the pieces on screen, or about to come, are playing
-  const want=new Set(); under(v,k=>want.add(k)); under(v-450,k=>want.add(k));
+const FW=234, FH=379, SWAP=126/25, mix=(a,b,u)=>a+(b-a)*u, one=x=>Math.max(0,Math.min(1,x));
+class Player{
+  constructor(i,n){
+    this.i=i; this.clip=n===4?FOUR[i]:V.launch; const el=this.el=document.createElement('div'); el.className='panel';
+    el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="168"></canvas><div class="black"></div><canvas class="km" width="534" height="96" role="img" aria-label="飛行公里數"></canvas><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="300" height="168"></canvas><canvas class="tag"></canvas><button class="btn push off" data-label="go">加速</button>';
+    for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k);
+    this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.reset();
+    if(n===4) letters(this.tag,(i+1)+'P',34,true,keyName(keys[i]));
+    this.push.addEventListener('pointerdown',e=>{ if(e.button===0) press(this) });
+    for(const t of ['pointerup','pointercancel','pointerleave']) this.push.addEventListener(t,()=>this.up());
+    this.push.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+  reset(){ this.boost=0; this.rate=FEEL.slow; this.taps=this.flown=this.ft=this.pos=0; this.size=1; this.flying=false; this.shownKm=this.shownSum=null; this.say() }
+  button(label,text){ this.push.dataset.label=label; this.push.textContent=text; this.push.classList.remove('off','down') }
+  down(){ clearTimeout(this.t); this.push.classList.add('down') }
+  up(){ clearTimeout(this.t); this.t=setTimeout(()=>this.push.classList.remove('down'),60) }      // stays in long enough to be seen
+  tap(){ this.taps++; this.boost=Math.min(this.boost+FEEL.tap, FEEL.fast-FEEL.slow+.3) }        // the score is the number of taps; kilometres = taps x FEEL.km
+  say(x){                                          // the big word in the sky: countdown number or a picture
+    const g=this.word.getContext('2d'); g.clearRect(0,0,300,168); this.word.removeAttribute('aria-label'); if(!x) return;
+    if(x instanceof Image) g.drawImage(x,Math.round(150-x.width/2),4); else { const [a,w]=cells(String(x),18); inked(g,a.map(([i,j])=>[Math.round(150-w/2)+i,14+j,18])) }
+  }
+  drawKm(n){                                       // thousands big, the fast last three digits small
+    n=Math.floor(n); if(n===this.shownKm) return; this.shownKm=n;
+    const [a,w]=cells(String(Math.floor(n/1000)),8),[b,v]=cells(','+String(n%1000).padStart(3,'0'),6),[c,z]=cells('km',4), x=Math.round((534-w-8-v-10-z)/2), y=10, g=this.km.getContext('2d');
+    g.clearRect(0,0,534,96); inked(g,[...a.map(([i,j])=>[x+i,y+j,8]),...b.map(([i,j])=>[x+w+8+i,y+14+j,6]),...c.map(([i,j])=>[x+w+8+v+10+i,y+28+j,4])]);
+  }
+  drawSum(){                                       // 共點 N 下, live
+    const n=this.taps; if(n===this.shownSum) return; this.shownSum=n;
+    const c=this.sum, g=c.getContext('2d'), [a,w]=cells(String(n),7), x=Math.round((534-wTap.width-wTimes.width-w-16)/2), l=x+wTap.width+8;
+    c.setAttribute('aria-label','共點 '+n+' 下'); g.clearRect(0,0,534,80); g.drawImage(wTap,x,6); g.drawImage(wTimes,l+w+8,6); inked(g,a.map(([i,j])=>[l+i,8+j,7]));
+  }
+  // the flame is its own layer: 38-frame loop, longer and wider with speed, short and thin when slow
+  drawFlame(dt){
+    const t=this.flying?99:this.clip.currentTime, show=scene==='fly'&&(this.flying||t>=SWAP-.12), fp=this.fp;
+    this.flame.classList.toggle('on',show); if(!show){ this.size=1; return }
+    const aim=1-one((1-this.rate)/(1-FEEL.slow))+one((this.rate-1)/(FEEL.fast-1));              // 0 slow .. 1 normal .. 2 fastest
+    if(t>SWAP+.08) this.size+=(aim-this.size)*(1-Math.exp(-dt/.12)); else this.size=1;
+    const s=this.size, L=s<1?mix(FEEL.small[0],1,s):mix(1,FEEL.big[0],s-1), B=s<1?mix(FEEL.small[1],1,s):mix(1,FEEL.big[1],s-1);
+    this.ft=t<SWAP+.1?Math.floor(t*25):this.ft+dt*25;                        // it always flickers at the same pace, only its size follows the speed
+    const n=Math.floor(this.ft)%38, sx=n%10*FW, sy=Math.floor(n/10)*FH;
+    fp.imageSmoothingEnabled=false; fp.clearRect(0,0,374,168);
+    for(let y=3;y<168;y++){                         // row by row: nozzles keep their width, the tail spreads or narrows
+      const q=Math.floor(3+(y-3)/L); if(q>=FH) break;
+      const k=Math.min(1,(y-3)/70), w=Math.round(FW/2*(1+(B-1)*k))*2; fp.drawImage(fire,sx,sy+q,FW,1,187-w/2,y,w,1); }
+    fp.drawImage(cap,0,n*8,FW,8,187-FW/2,0,FW,8);
+  }
+  fly(dt,want){                                    // taps move the scroll, the whale, galaxy and stars in it keep their own time
+    const v=this.clip;
+    if(!this.flying){
+      const r=Math.round(this.rate*20)/20; if(v.playbackRate!==r) v.playbackRate=v.defaultPlaybackRate=r;
+      const f=v.currentTime*25; if(f>150) this.need(where(SWITCH),want);
+      if(scene==='fly'&&f>=SWITCH){ this.flying=true; this.pos=f; v.pause() } else if(scene==='fly'&&v.readyState>=2) this.pen.drawImage(v,0,0,534,949);
+    }
+    if(this.flying){ this.pos+=dt*25*this.rate; const y=where(this.pos); this.need(y,want); under(y,(k,j)=>{ if(T[k].readyState>=2) this.pen.drawImage(T[k],0,j-y,534,TILE) }); this.pen.drawImage(rocket,189,360) }
+    this.drawFlame(dt);
+  }
+  need(y,want){ under(y,k=>want.add(k)); under(y-450,k=>want.add(k)) }
+}
+function rollTiles(want,now){                    // only the pieces on somebody's screen, or about to come, are playing
   for(const k in T){ const t=T[k]; if(want.has(k)){ if(t.paused){ if(t.duration) t.currentTime=now/1000%t.duration; t.play().catch(()=>{}) } } else if(!t.paused) t.pause() }
 }
-function drawWorld(v){
-  under(v,(k,y)=>{ if(T[k].readyState>=2) world.drawImage(T[k],0,y-v,534,TILE) });
-  world.drawImage(rocket,189,360);
+const shown=v=>new Promise(ok=>{ setTimeout(ok,3000); if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(ok); v.addEventListener('playing',()=>setTimeout(ok,250),{once:true}) });
+async function show(k){                          // the old picture stays until the new clip has its first frame; 'fly' = every player's own flight
+  const on=k==='fly'?players.map(p=>p.clip):[V[k]];
+  await Promise.all(on.map(v=>{ v.currentTime=0; const s=shown(v); v.play().catch(()=>{}); return s }));
+  scene=k; for(const v of [...Object.values(V),...FOUR]) if(!on.includes(v)) v.pause(); if(k!=='fly') rollTiles(new Set(),0);
 }
-function takeoffDone(){ if(flying||cur!==V.launch) return; flying=true; pos=V.launch.currentTime*25; drawWorld(where(pos)); $('world').classList.add('on'); V.launch.pause() }
-function land(){ flying=false; $('world').classList.remove('on'); for(const k in T) T[k].pause() }
-// the flame is its own layer: 38-frame loop, longer and wider with speed, short and thin when slow
-const FW=234, FH=379, SWAP=126/25, fire=new Image(), cap=new Image();
-const fp=$('flame').getContext('2d'); let ft=0, size=1;
-function drawFlame(dt){
-  const v=V.launch, t=flying?99:v.currentTime, show=flying||(cur===v&&t>=SWAP-.12);
-  $('flame').classList.toggle('on',show); if(!show){ size=1; return }
-  const r=rate, mix=(a,b,u)=>a+(b-a)*u, slow=Math.max(0,Math.min(1,(1-r)/(1-FEEL.slow))), hot=Math.max(0,Math.min(1,(r-1)/(FEEL.fast-1)));
-  const aim=1-slow+hot; if(t>SWAP+.08) size+=(aim-size)*(1-Math.exp(-dt/.12)); else size=1;                                   // 0 slow .. 1 normal .. 2 fastest
-  const L=size<1?mix(FEEL.small[0],1,size):mix(1,FEEL.big[0],size-1), B=size<1?mix(FEEL.small[1],1,size):mix(1,FEEL.big[1],size-1);
-  ft=t<SWAP+.1?Math.floor(t*25):ft+dt*25;                        // it always flickers at the same pace, only its size follows the speed
-  const n=Math.floor(ft)%38, sx=n%10*FW, sy=Math.floor(n/10)*FH, cx=187-FW/2;
-  fp.imageSmoothingEnabled=false; fp.clearRect(0,0,374,168);
-  for(let y=3;y<168;y++){                         // row by row: nozzles keep their width, the tail spreads or narrows
-    const q=Math.floor(3+(y-3)/L); if(q>=FH) break;
-    const k=Math.min(1,(y-3)/70), w=Math.round(FW/2*(1+(B-1)*k))*2; fp.drawImage(fire,sx,sy+q,FW,1,187-w/2,y,w,1); }
-  fp.drawImage(cap,0,n*8,FW,8,cx,0,FW,8);
-}
+let drew=0, drawn=0;
 function tick(now){
-  requestAnimationFrame(tick);
-  const dt=Math.min(.1,(now-last)/1000); last=now;
+  requestAnimationFrame(tick); const dt=Math.min(.1,(now-last)/1000); last=now;
+  if(scene&&scene!=='fly'&&now-drew>38){ drew=now; const v=V[scene]; if(v.readyState>=2) for(const p of players){ p.pen.drawImage(v,0,0,534,949); p.flame.classList.remove('on') } }
   if(state!=='run') return;
-  if(!landing){
-    boost*=Math.exp(-dt/FEEL.fade);
-    const want=Math.min(FEEL.fast,FEEL.slow+boost); rate+=(want-rate)*(1-Math.exp(-dt/.15));
-    const r=Math.round(rate*20)/20;
-    if(V.launch.playbackRate!==r) V.launch.playbackRate=V.launch.defaultPlaybackRate=r;
-    if((now-began)/1000>=FEEL.round) finish();                               // time is up, wherever the rocket is
+  if(!landing&&(now-began)/1000>=FEEL.round) finish();                               // time is up, wherever the rockets are
+  const want=new Set(), km=now-drawn>80; if(km) drawn=now;
+  for(const p of players){
+    if(!landing){ p.boost*=Math.exp(-dt/FEEL.fade); p.rate+=(Math.min(FEEL.fast,FEEL.slow+p.boost)-p.rate)*(1-Math.exp(-dt/.15)) }
+    if(scene==='fly'||!landing) p.fly(dt,want);
+    const goal=p.taps*FEEL.km; p.flown+=(goal-p.flown)*(1-Math.exp(-dt/.3)); if(goal-p.flown<1) p.flown=goal; if(km) p.drawKm(p.flown); p.drawSum();
   }
-  if(flying){ pos+=dt*25*rate; const v=where(pos); rollTiles(v,now); drawWorld(v) }
-  else if(cur===V.launch){ const f=V.launch.currentTime*25; if(f>150) rollTiles(where(SWITCH),now); if(f>=SWITCH&&V.launch.classList.contains('on')) takeoffDone() }
-  drawFlame(dt); const goal=taps*FEEL.km; flown+=(goal-flown)*(1-Math.exp(-dt/.3)); if(goal-flown<1) flown=goal; if(now-drawn>80){ drawn=now; drawKm(flown) } $('km').classList.add('on');
+  if(scene==='fly'||!landing) rollTiles(want,now);
 }
 requestAnimationFrame(tick);
 
-// title page: the game loads behind it, PLAY GAME lets you in
-const title=$('title'); let entering=false;
-async function enter(){ if(entering) return; entering=true; title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; $('play').blur() }
-$('play').onclick=enter;
-
-let up=0;
-async function press(){
-  if(push.disabled||push.classList.contains('off')) return;
-  clearTimeout(up); push.classList.add('down');
-  if(state==='ready'){ state='run'; landing=false; began=performance.now(); taps=flown=0; $('sum').classList.remove('on'); rate=1; boost=.5; tap(); play('launch'); }
-  else if(state==='run') tap();
-  else if(state==='done'){ state='back'; push.classList.add('off'); black.classList.add('on'); await wait(1250); $('km').classList.remove('on'); $('flame').classList.remove('on'); $('sum').classList.remove('on'); await ready(); black.classList.remove('on'); }
+/* ---- a round ---- */
+async function begin(n){                         // leave the menu, show the launch pad
+  if(state!=='menu') return; state='wait'; scene='';
+  stage.dataset.n=n; for(const p of players) p.el.remove(); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el));
+  title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; document.activeElement.blur();
+  await loaded; await show('idle'); for(const p of players) p.button('go','加速');
+  if(n===1){ state='ready'; return }             // one player: the first press starts the clock
+  state='count'; await wait(700); for(const k of [3,2,1]){ for(const p of players) p.say(k); await wait(900) }
+  for(const p of players) p.say(); go();
 }
-function release(){ clearTimeout(up); up=setTimeout(()=>push.classList.remove('down'),60) }      // stays in long enough to be seen
-push.addEventListener('pointerdown',e=>{ if(e.button===0) press() });
-for(const n of ['pointerup','pointercancel']) addEventListener(n,release);
-push.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('keydown',e=>{ if(e.code==='Space'||e.code==='Enter'){ e.preventDefault(); if(e.repeat) return; title.hidden?press():enter() } });
-addEventListener('keyup',e=>{ if(e.code==='Space'||e.code==='Enter') release() });
+function go(){
+  state='run'; landing=false; began=performance.now();
+  for(const p of players){ p.drawKm(0); p.drawSum(); p.km.classList.add('on'); p.sum.classList.add('on') }
+  show('fly');
+}
+function press(p){
+  p.down();
+  if(state==='ready'){ p.boost=.5; p.rate=1; p.tap(); go() }
+  else if(state==='run'&&!landing) p.tap();
+  else if(state==='done'&&players.length===1&&!p.push.classList.contains('off')) menu();
+}
+async function finish(){                         // fade out, fade in above Mars
+  landing=true; for(const p of players) p.push.classList.add('off');
+  stage.classList.add('dark'); await wait(1300); await show('mars'); stage.classList.remove('dark');
+}
+V.mars.onended=async()=>{
+  if(state!=='run') return; await show('base'); for(const p of players){ p.flown=p.taps*FEEL.km; p.drawKm(p.flown); p.drawSum() }
+  state='done';
+  if(players.length>1){ const top=Math.max(...players.map(p=>p.taps)), best=players.filter(p=>p.taps===top); for(const p of best){ p.say(best.length>1?wDraw:wWin); p.word.setAttribute('role','img'); p.word.setAttribute('aria-label',best.length>1?'平手':'勝利') } }
+  await wait(1200); if(players.length>1) $('again').hidden=false; else players[0].button('again','再看一次');
+};
+async function menu(){                           // back to choosing the players
+  if(state!=='done') return; state='leave'; $('again').hidden=true; for(const p of players) p.push.classList.add('off');
+  step('pick'); title.hidden=false; title.offsetWidth; title.classList.remove('out'); await wait(500); title.classList.remove('dim');
+  scene=''; for(const v of Object.values(A)) v.pause(); state='menu';
+}
+$('again').onclick=menu;
 
-V.launch.onended=()=>{ if(state==='run') takeoffDone() };
-async function finish(){ landing=true; push.classList.add('off'); black.classList.add('on'); await wait(1300); await play('mars'); black.classList.remove('on') }   // fade out, fade in above Mars
-V.mars.onended=async()=>{ if(state!=='run') return; await play('base'); drawSum(taps); $('sum').classList.add('on'); state='done'; await wait(1200); button('again','再看一次') };
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&cur&&cur.paused&&!cur.ended) cur.play().catch(()=>{}) });
+/* ---- title page, players, keys ---- */
+let keys=KEYS.slice(), asking=-1; try{ const k=JSON.parse(localStorage.getItem('keys4')); if(Array.isArray(k)&&k.length===4&&new Set(k).size===4&&k.every(x=>typeof x==='string')) keys=k }catch(e){}
+const NAMES={Space:'空白',Enter:'Enter',Backspace:'←刪',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',NumpadEnter:'數Ent',NumpadAdd:'數+',NumpadSubtract:'數-',NumpadMultiply:'數*',NumpadDivide:'數/',NumpadDecimal:'數.'};
+const keyName=c=>NAMES[c]||(/^(Key|Digit)(.)$/.exec(c)||[])[2]||(/^Numpad(\d)$/.test(c)?'數'+c.slice(6):''), step=s=>{ title.dataset.step=s; ask(-1) };
+const slots=[0,1,2,3].map(i=>{ const d=document.createElement('div'); d.className='slot'; d.innerHTML='<canvas></canvas><button class="key"><canvas></canvas></button>'; $('slots').append(d); letters(d.firstChild,(i+1)+'P',30); d.lastChild.onclick=()=>ask(asking===i?-1:i); return d.lastChild });
+const hint=t=>letters($('hint'),t,38);
+function ask(i){                                 // waiting for a new key for player i
+  asking=i; slots.forEach((b,j)=>{ b.classList.toggle('wait',j===i); letters(b.firstChild,j===i?'?':keyName(keys[j]),30,false); b.setAttribute('aria-label',(j+1)+'P 按鍵 '+keyName(keys[j])) });
+  hint(i<0?'點格子可以換按鍵':'請按 '+(i+1)+'P 要用的按鍵');
+}
+function setKey(c){
+  if(c==='Escape') return ask(-1); if(!keyName(c)) return hint('這個鍵不能用，請換一個');
+  const i=asking, j=keys.indexOf(c); if(j>=0) keys[j]=keys[i]; keys[i]=c;                // already taken: the two players swap
+  try{ localStorage.setItem('keys4',JSON.stringify(keys)) }catch(e){} slots[i].blur(); ask(-1);
+}
+letters($('ask'),'選擇遊玩人數',38); ask(-1);
+$('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>step('keys'); $('back').onclick=()=>step('pick'); $('start').onclick=()=>begin(4);
+
+const who=c=>players.length===1?(c==='Space'||c==='Enter'?players[0]:null):players[keys.indexOf(c)];
+addEventListener('keydown',e=>{
+  if(state==='menu'){
+    if(asking>=0){ e.preventDefault(); if(!e.repeat) setKey(e.code) }
+    else if(title.dataset.step==='play'&&(e.code==='Space'||e.code==='Enter')){ e.preventDefault(); if(!e.repeat) step('pick') }
+    return }
+  if(e.ctrlKey||e.altKey||e.metaKey) return;
+  const p=who(e.code); if(!p||(state==='done'&&players.length>1)) return; e.preventDefault(); if(!e.repeat) press(p) });
+addEventListener('keyup',e=>{ const p=state!=='menu'&&who(e.code); if(p){ if(state!=='done') e.preventDefault(); p.up() } });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden||!scene) return; for(const v of scene==='fly'?players.filter(p=>!p.flying).map(p=>p.clip):[V[scene]]) if(v.paused&&!v.ended) v.play().catch(()=>{}) });
 Promise.race([$('bg').decode().catch(()=>{}),wait(4000)]).then(load);      // the title picture comes first, then the clips
 </script>
 </body>
