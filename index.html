@@ -13,7 +13,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 #clips{position:absolute;left:50%;top:0;width:calc(100dvh*534/949);height:100%;translate:-50% 0;visibility:hidden;pointer-events:none}
 #clips video{position:absolute;inset:0;width:100%;height:100%}
 /* one window per player; --u = one drawing pixel */
-.panel{position:relative;width:var(--w);height:var(--h);overflow:hidden;background:#000 url(media/poster.png?v=13) center/cover;container-type:size;--u:min(calc(100cqh/949),calc(100cqw/400))}
+.panel{position:relative;width:var(--w);height:var(--h);overflow:hidden;background:#000;container-type:size;--u:min(calc(100cqh/949),calc(100cqw/400))}
 .panel canvas{position:absolute;left:50%;translate:-50% 0;image-rendering:pixelated;pointer-events:none}
 .panel .view{inset:0;translate:none;width:100%;height:100%;object-fit:cover}
 .panel .flame{top:calc(611/949*100cqh);width:calc(374/949*100cqh);height:calc(338/949*100cqh);opacity:0}
@@ -161,12 +161,14 @@ async function clip(k){
 }
 async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?'?'+n:''); await i.decode(); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
 const SKIN={}; for(const i of [1,2,3,4]) SKIN['rocket'+i]=new Image(), SKIN['paint'+i]=new Image();      // rockets: 1P pink, 2P blue, 3P green, 4P purple; paint = only the coloured parts, laid over the clips
-const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image();
+const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image(), poster=new Image(), hold=new Image();
+const HX=128, HY=785, HW=279, HH=94, LIT=18, HOLD=46;      // early ignition: take-off clip from frame LIT to HOLD, then a 32-frame loop of flame and smoke (hold.webp) until the countdown ends
+let painted; const ready=()=>painted??=Promise.all(Object.entries({poster,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14'))).catch(e=>{ painted=null; throw e });      // launch pad and the four rockets, needed before anything else
 async function load(){
   failed=false; note('載入中 0%');
   try{
     const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
-    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=13'))]);
+    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14')),pic(hold,'media/hold.webp?v=14'),ready()]);
     $('note').hidden=true; allIn();
   }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
@@ -200,13 +202,13 @@ class Player{
     this.i=i; this.scene=''; for(const k of ['launch','mars','base']) this['v_'+k]=n===4?FOUR[k][i]:V[k]; this.clip=this.v_launch; this.now=null; const el=this.el=document.createElement('div'); el.className='panel';
     el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><div class="info"><canvas class="tag"></canvas><canvas class="km" height="42" role="img" aria-label="飛行公里數"></canvas><img src="media/w_lead.png" alt="領先"></div><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="380" height="168"></canvas><button class="btn push off" data-label="go">加速</button>';
     for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k); this.badge=el.querySelector('.info');
-    this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.rocket=SKIN['rocket'+(i+1)]; this.paint=SKIN['paint'+(i+1)]; this.reset();
+    this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.rocket=SKIN['rocket'+(i+1)]; this.paint=SKIN['paint'+(i+1)]; this.pen.drawImage(poster,0,0,534,949); this.tint(0); this.reset();      // in its own colour from the very first picture
     if(n===4) letters(this.tag,(i+1)+'P',34,true,keyName(keys[i]));
     this.push.addEventListener('pointerdown',e=>{ if(e.button===0) press(this) });
     for(const t of ['pointerup','pointercancel','pointerleave']) this.push.addEventListener(t,()=>this.up());
     this.push.addEventListener('contextmenu',e=>e.preventDefault());
   }
-  reset(){ this.boost=0; this.rate=FEEL.slow; this.taps=this.flown=this.ft=this.pos=0; this.size=1; this.lift=0; this.flying=false; this.shownKm=this.shownSum=null; this.say() }
+  reset(){ this.boost=0; this.rate=FEEL.slow; this.taps=this.flown=this.ft=this.pos=0; this.size=1; this.lift=0; this.flying=this.lit=false; this.shownKm=this.shownSum=null; this.say() }
   button(label,text){ this.push.dataset.label=label; this.push.textContent=text; this.push.classList.remove('off','down') }
   down(){ clearTimeout(this.t); this.push.classList.add('down') }
   up(){ clearTimeout(this.t); this.t=setTimeout(()=>this.push.classList.remove('down'),60) }      // stays in long enough to be seen
@@ -250,8 +252,18 @@ class Player{
     if(this.flying&&this.scene==='fly'){ this.pos+=dt*25*this.rate; const y=where(this.pos); this.need(y,want); under(y,(k,j)=>{ if(T[k].readyState>=2) this.pen.drawImage(T[k],0,j-y,534,TILE) }); this.lift+=(this.ahead()-this.lift)*(1-Math.exp(-dt/.3)); this.pen.drawImage(this.rocket,189,360-Math.round(this.lift)) }
     this.drawFlame(dt);
   }
+  light(){                                         // a key during the countdown: engines on, the rocket waits for the start; it is not counted as a tap
+    if(this.lit) return; this.lit=true; const v=this.now=this.clip; v.playbackRate=v.defaultPlaybackRate=1; v.currentTime=LIT/25; v.play().catch(()=>{}); this.scene='lit';
+    if(!players.some(o=>o.now===V.idle)) V.idle.pause();
+  }
+  burn(){
+    const v=this.now; if(!v.paused&&v.currentTime*25>=HOLD){ v.pause(); v.currentTime=(HOLD+.5)/25; this.held=performance.now(); return }
+    this.pen.drawImage(v,0,0,534,949); this.tint(0);
+    if(v.paused&&this.held){ const n=Math.floor((performance.now()-this.held)/40)%32; this.pen.drawImage(hold,n%4*HW,Math.floor(n/4)*HH,HW,HH,HX,HY,HW,HH) }
+  }
   tint(down,rows=428){ this.pen.drawImage(this.paint,0,0,157,rows,189,360+down,157,rows) }
   picture(){                                       // idle, landing and base clips
+    if(this.scene==='lit') return this.burn();
     this.pen.drawImage(this.now,0,0,534,949); if(this.scene==='idle') return this.tint(0); if(this.scene==='base') return this.tint(94);
     const t=this.at??this.now.currentTime, f=Math.round(t*25), k=f-DROP_AT; this.tint(k<0?0:DROP[Math.min(k,DROP.length-1)],DUST[f-DUST_AT]+4||428);
     const n=k>DROP.length+5?0:1+Math.floor(t/.4)%5; if(n!==this.dots) this.coming(this.dots=n);      // 0 = touched down
@@ -298,6 +310,7 @@ requestAnimationFrame(tick);
 /* ---- a round ---- */
 async function begin(n){                         // leave the menu, show the launch pad
   if(state!=='menu') return; state='wait';
+  for(;;) try{ await ready(); break }catch(e){ await wait(1000) }
   stage.dataset.n=n; for(const p of players) p.el.remove(); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el));
   title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; document.activeElement.blur();
   await loaded; if(n===4) await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
@@ -308,11 +321,12 @@ async function begin(n){                         // leave the menu, show the lau
 function go(){
   state='run'; landing=false; began=performance.now();
   for(const p of players) p.board();
-  for(const p of players) change(p,'fly');
+  for(const p of players) if(p.lit){ p.scene='fly'; p.clip.play().catch(()=>{}) } else change(p,'fly');      // engines already on: lift off at once
 }
 function press(p){
   p.down();
   if(state==='ready'){ p.boost=.5; p.rate=1; p.tap(); go() }
+  else if(state==='count') p.light();
   else if(state==='run'&&!landing) p.tap();
   else if(state==='done'&&players.length===1&&!p.push.classList.contains('off')) menu();
 }
