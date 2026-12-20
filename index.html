@@ -138,20 +138,15 @@ const T={};                                    // the journey: a tall scroll of 
 for(const k of ['sky0','sky1','t0','t1','t2','t3','t4','t5','t6']){ T[k]=clipEl(); T[k].loop=true }
 const A={...V,...T}, own=k=>[V[k],clipEl(),clipEl(),clipEl()], FOUR={launch:own('launch4'),mars:own('mars4'),base:own('base4')};        // each of four players has own take-off and landing clips (half size)
 for(const v of FOUR.base) v.loop=true;
-let copies; const fourReady=()=>copies??=Promise.all(Object.values(FOUR).flatMap(a=>a.slice(1).map(v=>open(v,a[0].src,a[0].src.startsWith('blob:'))))).catch(e=>{ copies=null; throw e });
+let copies; const fourReady=()=>copies??=Promise.all(Object.values(FOUR).flatMap(a=>a.slice(1).map(v=>open(v,a[0].src)))).catch(e=>{ copies=null; throw e });
 let state='menu', players=[], landing=false, began=0, last=0;   // state: menu, wait, ready, count, run, done
 
 /* ---- loading ---- */
 for(const n of ['go','again','solo','team','start','back','help']) new Image().src='media/btn_'+n+'.png';
 // every clip is downloaded in full first; a broken download is tried again, and the last tries stream straight from the address
-const BYTES={ launch: 3405422, launch4: 2358819, sky0: 373757, sky1: 379292, t0: 5392372, t1: 2289038, t2: 518024, t3: 270377, t4: 468700, t5: 374584, t6: 669431, idle: 916868, mars: 2685754, base: 895046, mars4: 2423169, base4: 629824}, got={}; let failed=false;
-// one player and four players use different take-off and landing clips: each mode waits only for its own, the rest is fetched in the menu
-const ONLY={launch:1,mars:1,base:1,launch4:4,mars4:4,base4:4}, here=new Set(), busy=new Set(); let mode=0, pics, waiting=[];
-const needs=n=>Object.keys(BYTES).filter(k=>!n||!ONLY[k]||ONLY[k]===n), full=n=>!!pics?.done&&needs(n).every(k=>here.has(k));
-const loaded=n=>new Promise(ok=>{ waiting.push([n,ok]); settle() });
-function settle(){ waiting=waiting.filter(([n,ok])=>{ if(!full(n)) return true; ok() }); if(full(mode)) $('note').hidden=true }
+const BYTES={ launch: 3405422, launch4: 2358819, sky0: 373757, sky1: 379292, t0: 5392372, t1: 2289038, t2: 518024, t3: 270377, t4: 468700, t5: 374584, t6: 669431, idle: 916868, mars: 2685754, base: 895046, mars4: 2423169, base4: 629824}, got={}; let failed=false, allIn; const loaded=new Promise(r=>allIn=r);
 function note(t){ $('note').textContent=t }
-function progress(){ if(failed) return; const all=needs(mode), sum=f=>all.reduce((x,k)=>x+f(k),0); note('載入中 '+Math.min(99,Math.floor(sum(k=>Math.min(got[k]||0,BYTES[k]))/sum(k=>BYTES[k])*100))+'%') }
+function progress(){ if(failed) return; const all=Object.values(BYTES).reduce((x,y)=>x+y), now=Object.entries(got).reduce((x,[k,v])=>x+Math.min(v,BYTES[k]),0); note('載入中 '+Math.min(99,Math.floor(now/all*100))+'%') }
 async function grab(url,k){                    // gives up when nothing arrives for 12 seconds
   const stop=new AbortController(); let timer; const alive=()=>{ clearTimeout(timer); timer=setTimeout(()=>stop.abort(),12000) };
   try{
@@ -162,19 +157,18 @@ async function grab(url,k){                    // gives up when nothing arrives 
     return new Blob(parts,{type:'video/mp4'});
   } finally{ clearTimeout(timer) }
 }
-function open(v,src,local){                     // iPhones report ready only once a clip has played, so a silent one gets a short play instead of a long wait
+function open(v,src){
   return new Promise((ok,no)=>{
-    let nudged=false, over=false; const timers=[], close=()=>{ over=true; timers.forEach(clearTimeout); v.oncanplay=v.onerror=null; if(nudged){ v.pause(); v.currentTime=0 } };
-    const good=()=>{ if(!over){ close(); ok() } }, bad=e=>{ if(!over){ close(); no(e) } };
-    v.oncanplay=good; v.onerror=()=>bad(Error((v.error&&v.error.message)||'video error'));
-    timers.push(setTimeout(()=>{ nudged=true; v.play().then(good,e=>v.error||e.name==='NotSupportedError'?bad(e):good()) },local?250:3000), setTimeout(good,local?1500:6000));
+    const t=setTimeout(ok,6000);               // some phones never report ready before the first play
+    v.oncanplay=()=>{ clearTimeout(t); v.oncanplay=v.onerror=null; ok() };
+    v.onerror=()=>{ clearTimeout(t); no(Error((v.error&&v.error.message)||'video error')) };
     v.preload='auto'; v.src=src; v.load(); });
 }
 async function clip(k){
   const url='media/'+k+'.mp4', web=location.protocol.startsWith('http');
   for(let n=1;;n++){
     try{
-      if(web&&n<=3){ const u=URL.createObjectURL(await grab(url,k)); try{ await open(A[k],u,true) }catch(e){ URL.revokeObjectURL(u); throw e } }
+      if(web&&n<=3){ const u=URL.createObjectURL(await grab(url,k)); try{ await open(A[k],u) }catch(e){ URL.revokeObjectURL(u); throw e } }
       else await open(A[k],url);
       got[k]=BYTES[k]; progress(); return;
     }catch(e){ console.warn('retry',k,n,e&&e.message); if(n>=5) throw e; await wait(500*n) }
@@ -186,20 +180,13 @@ const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), w
 const HX=65, HY=787, HW=392, HH=136;      // smoke.png: 23 frames of the launch pad smoke, small to large
 const SX=160, SY=779, SW=206, SH=112;      // spark.png: 12 frames of the engines catching fire, then a 20-frame loop
 let painted; const ready=()=>painted??=Promise.all(Object.entries({poster,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=27'))).catch(e=>{ painted=null; throw e });      // launch pad and the four rockets, needed before anything else
-let workers=0;
-async function worker(){                         // the clips the chosen mode needs; in the menu first what both modes use, then the rest
-  workers++;
-  try{ for(;;){
-    const k=needs(mode).filter(k=>!here.has(k)&&!busy.has(k)).sort((a,b)=>!!ONLY[a]-!!ONLY[b]||BYTES[b]-BYTES[a])[0]; if(!k) return;
-    busy.add(k); try{ await clip(k); here.add(k) } finally{ busy.delete(k) } settle();
-  } } finally{ workers-- }
-}
 async function load(){
-  failed=false; if(!full(mode)){ $('note').hidden=false; progress() }
+  failed=false; note('載入中 0%');
   try{
-    pics??=Promise.all([...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14')),pic(smoke,'media/smoke.png?v=15'),pic(spark,'media/spark.png?v=15'),ready()]);
-    const w=[pics.then(()=>{ pics.done=true; settle() })]; for(let n=3-workers;n>0;n--) w.push(worker()); await Promise.all(w); settle();      // three clips at a time
-  }catch(e){ console.error(e); if(!pics?.done) pics=null; if(!full(mode)){ failed=true; $('note').hidden=false; note('載入失敗，點這裡重試') } }
+    const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
+    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14')),pic(smoke,'media/smoke.png?v=15'),pic(spark,'media/spark.png?v=15'),ready()]);
+    $('note').hidden=true; allIn();
+  }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
 $('note').onclick=()=>{ if(failed) load() };
 
@@ -376,11 +363,11 @@ requestAnimationFrame(tick);
 
 /* ---- a round ---- */
 async function begin(n){                         // leave the menu, show the launch pad
-  if(state!=='menu') return; state='wait'; mode=n; load();
+  if(state!=='menu') return; state='wait';
   for(;;) try{ await ready(); break }catch(e){ await wait(1000) }
   stage.dataset.n=n; for(const p of players) p.el.remove(); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el)); const widest=Math.max(...players.map(p=>+p.badge.style.getPropertyValue('--W'))); for(const p of players) p.badge.style.setProperty('--M',widest);
   title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; document.activeElement.blur();
-  await loaded(n); if(n===4) await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
+  await loaded; if(n===4) await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
   if(n===1){ state='ready'; return }             // one player: the first press starts the clock
   state='count'; await wait(700); for(const k of [3,2,1]){ for(const p of players) p.say(k); play('count'); await wait(900) }
   for(const p of players) p.say(); go();
@@ -414,7 +401,7 @@ async function land(p,rank){                     // everybody goes dark together
 async function menu(){                           // back to choosing the players
   if(state!=='done') return; state='leave'; $('again').hidden=true; for(const p of players) p.push.classList.add('off');
   step('pick'); title.hidden=false; title.offsetWidth; title.classList.remove('out'); await wait(500); title.classList.remove('dim');
-  for(const p of players){ p.scene=''; p.now.pause() } state='menu'; mode=0; load();
+  for(const p of players){ p.scene=''; p.now.pause() } state='menu';
 }
 $('again').onclick=menu;
 
