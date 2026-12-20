@@ -194,7 +194,7 @@ const piece=y=>y<-TILE?'sky0':y<0?'sky1':'t'+y/TILE, under=(v,f)=>{ for(let y=Ma
 const FW=234, FH=379, SWAP=126/25, mix=(a,b,u)=>a+(b-a)*u, one=x=>Math.max(0,Math.min(1,x));
 const DROP_AT=131, DROP=[1,1,1,2,2,3,4,5,7,9,11,13,16,19,22,26,29,33,36,40,43,46,50,53,56,59,62,65,67,70,72,75,77,79,81,83,84,86,87,89,90,91,92,92,93,93,94];      // how far the rocket comes down on Mars, frame by frame
 const DUST_AT=154, DUST=[410,405,401,396,393,390,388,385,384,382,380,379,376,376,374,373,371,369,367,366,366,365,364,363,363,363,363,363,363,363,363,363,363,363,363,364,364,364,364,364,365,365,365,366,366,367,367,368,368,369,369,370,371,372,372,373,374,374,375,376,376,377,378,379,379,380,381,382,382,383,384,385,385,385,386,386,387,387,389,390,390,391,391,392,393,393,394,394,394,395,395,396,399,402,402,402,404];      // rows of the rocket still above the landing dust
-const coming=document.createElement('canvas');
+const TEXT={};
 class Player{
   constructor(i,n){
     this.i=i; this.scene=''; for(const k of ['launch','mars','base']) this['v_'+k]=n===4?FOUR[k][i]:V[k]; this.clip=this.v_launch; this.now=null; const el=this.el=document.createElement('div'); el.className='panel';
@@ -254,14 +254,14 @@ class Player{
   picture(){                                       // idle, landing and base clips
     this.pen.drawImage(this.now,0,0,534,949); if(this.scene==='idle') return this.tint(0); if(this.scene==='base') return this.tint(94);
     const t=this.at??this.now.currentTime, f=Math.round(t*25), k=f-DROP_AT; this.tint(k<0?0:DROP[Math.min(k,DROP.length-1)],DUST[f-DUST_AT]+4||428);
-    const n=1+Math.floor(t/.4)%5; if(n!==this.dots) this.coming(this.dots=n);
+    const n=k>DROP.length+5?0:1+Math.floor(t/.4)%5; if(n!==this.dots) this.coming(this.dots=n);      // 0 = touched down
   }
   watch(v){ this.at=null; if(!v.requestVideoFrameCallback) return; const f=(_,m)=>{ this.at=m.mediaTime; if(this.now===v) v.requestVideoFrameCallback(f) }; v.requestVideoFrameCallback(f) }      // which frame is really on screen
-  coming(n){                                       // 準備降落火星..... with running dots
-    if(!coming.width0){ letters(coming,'準備降落火星',44); coming.width0=coming.width }
-    const g=this.word.getContext('2d'), x=Math.round((380-coming.width0-60)/2), y=56; g.clearRect(0,0,380,168); g.drawImage(coming,x,y);
-    for(let i=0;i<n;i++){ const a=x+coming.width0+i*12, b=y+coming.height-21; g.fillStyle='#1c183e'; g.fillRect(a-3,b-3,12,14); g.fillStyle='#fff'; g.fillRect(a,b,6,6) }
-    this.word.setAttribute('role','img'); this.word.setAttribute('aria-label','準備降落火星');
+  coming(n){                                       // 準備降落火星..... with running dots, then 降落成功
+    const t=n?'準備降落火星':'降落成功', c=TEXT[t]??=(()=>{ const c=document.createElement('canvas'); letters(c,t,n?44:56); return c })();
+    const g=this.word.getContext('2d'), x=Math.round((380-c.width-(n?60:0))/2), y=n?56:48; g.clearRect(0,0,380,168); g.drawImage(c,x,y);
+    for(let i=0;i<n;i++){ const a=x+c.width+i*12, b=y+c.height-21; g.fillStyle='#1c183e'; g.fillRect(a-3,b-3,12,14); g.fillStyle='#fff'; g.fillRect(a,b,6,6) }
+    this.word.setAttribute('role','img'); this.word.setAttribute('aria-label',t);
   }
   board(){ this.drawKm(this.flown); this.drawSum(); this.km.classList.add('on'); this.sum.classList.add('on') }
   ahead(){                                         // the more players behind, the further ahead the rocket; equal numbers stand level
@@ -325,7 +325,7 @@ async function finish(){                         // most taps lands first, the o
 async function land(p,rank){                     // everybody goes dark together, Mars fades in one after the other
   p.el.classList.add('dark'); await wait(1300+rank*FEEL.gap*1000);
   const down=new Promise(ok=>p.v_mars.onended=ok); await change(p,'mars'); p.el.classList.remove('dark');
-  await down; await change(p,'base'); p.say();
+  await down; await change(p,'base'); p.coming(0);
   if(players.length>1&&!rank){ const tie=players.filter(o=>o.taps===p.taps).length>1; p.say(tie?wDraw:wWin); p.word.setAttribute('role','img'); p.word.setAttribute('aria-label',tie?'平手':'勝利') }
 }
 async function menu(){                           // back to choosing the players
