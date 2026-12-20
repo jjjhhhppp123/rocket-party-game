@@ -35,7 +35,6 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 [data-label="1p"]{background-image:url(media/btn_1p.png)}
 [data-label="4p"]{background-image:url(media/btn_4p.png)}
 [data-label=start]{background-image:url(media/btn_start.png)}
-[data-label=keys]{background-image:url(media/btn_keys.png)}
 [data-label=back]{background-image:url(media/btn_back.png)}
 .push{position:absolute;left:50%;translate:-50% 0;bottom:max(1.6cqh,env(safe-area-inset-bottom));width:calc(176*var(--u));touch-action:none;transition:opacity .35s}
 .push.off{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
@@ -72,8 +71,6 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .menu .hint{height:calc(5.6*var(--m))}
 .row{display:flex;gap:calc(3*var(--m))}
 .pick .btn{width:calc(29*var(--m))}
-.pick #change{width:calc(20*var(--m))}
-#change[hidden]{display:none}
 .btn:disabled{opacity:.45;cursor:default}
 .keys .btn{width:calc(22*var(--m))}
 .slot{display:flex;flex-direction:column;align-items:center;gap:calc(.6*var(--m))}
@@ -90,7 +87,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
   <img id="logo" src="media/title_logo.webp" alt="台南衝衝衝" draggable="false">
   <button id="play">PLAY GAME</button>
 </div>
-<div class="menu pick"><canvas id="ask"></canvas><div class="row"><button class="btn" id="p1" data-label="1p">1P</button><button class="btn" id="p4" data-label="4p">4P</button></div><button class="btn" id="change" data-label="keys" hidden>改按鍵</button></div>
+<div class="menu pick"><canvas id="ask"></canvas><div class="row"><button class="btn" id="p1" data-label="1p">1P</button><button class="btn" id="p4" data-label="4p">4P</button></div></div>
 <div class="menu keys"><div class="row" id="slots"></div><canvas class="hint" id="hint"></canvas><div class="row"><button class="btn" id="back" data-label="back">返回</button><button class="btn" id="start" data-label="start">開始</button></div></div>
 </section>
 <main id="stage" data-n="1">
@@ -124,7 +121,7 @@ let copies; const fourReady=()=>copies??=Promise.all(Object.values(FOUR).flatMap
 let state='menu', players=[], landing=false, began=0, last=0;   // state: menu, wait, ready, count, run, done
 
 /* ---- loading ---- */
-for(const n of ['go','again','1p','4p','start','back','keys']) new Image().src='media/btn_'+n+'.png';
+for(const n of ['go','again','1p','4p','start','back']) new Image().src='media/btn_'+n+'.png';
 // every clip is downloaded in full first; a broken download is tried again, and the last tries stream straight from the address
 const BYTES={ launch: 3405422, launch4: 2358819, sky0: 373757, sky1: 379292, t0: 5392372, t1: 2289038, t2: 518024, t3: 270377, t4: 468700, t5: 374584, t6: 669431, idle: 916868, mars: 2685754, base: 895046, mars4: 2423169, base4: 629824}, got={}; let failed=false, allIn; const loaded=new Promise(r=>allIn=r);
 function note(t){ $('note').textContent=t }
@@ -297,8 +294,8 @@ async function finish(){                         // most taps lands first, the o
   await Promise.all(players.map(p=>land(p,ranks.indexOf(p.taps))));
   state='done'; rollTiles(new Set(),0); await wait(1200); if(players.length>1) $('again').hidden=false; else players[0].button('again','再看一次');
 }
-async function land(p,rank){                     // waits its turn up in space, fades out, fades in above Mars
-  await wait(rank*FEEL.gap*1000); p.el.classList.add('dark'); await wait(1300);
+async function land(p,rank){                     // everybody goes dark together, Mars fades in one after the other
+  p.el.classList.add('dark'); await wait(1300+rank*FEEL.gap*1000);
   const down=new Promise(ok=>p.v_mars.onended=ok); await change(p,'mars'); p.el.classList.remove('dark');
   await down; await change(p,'base');
   if(players.length>1&&!rank){ const tie=players.filter(o=>o.taps===p.taps).length>1; p.say(tie?wDraw:wWin); p.word.setAttribute('role','img'); p.word.setAttribute('aria-label',tie?'平手':'勝利') }
@@ -319,7 +316,7 @@ const slots=[0,1,2,3].map(i=>{ const d=document.createElement('div'); d.classNam
 const hint=t=>letters($('hint'),t,38);
 function ask(i){                                 // waiting for a new key for player i
   asking=i; slots.forEach((b,j)=>{ b.classList.toggle('wait',j===i); letters(b.firstChild,j===i?'?':keyName(keys[j]),30,false); b.setAttribute('aria-label',(j+1)+'P 按鍵 '+keyName(keys[j])) });
-  $('start').disabled=$('change').hidden=!touch&&keys.includes(''); if(touch) $('change').hidden=true;
+  $('start').disabled=keys.includes('');
   hint(i<0?(keys.includes('')?'點格子設定按鍵':'點格子可以換按鍵'):'請按 '+(i+1)+'P 要用的按鍵');
 }
 function setKey(c){
@@ -328,8 +325,8 @@ function setKey(c){
   try{ localStorage.setItem('keys4p',JSON.stringify(keys)) }catch(e){} slots[i].blur(); ask(keys.indexOf(''));      // on to the next player without a key
 }
 letters($('ask'),'選擇遊玩人數',38); ask(-1);
-$('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>touch||!keys.includes('')?begin(4):step('keys');      // keys are chosen once and then stay
-$('change').onclick=()=>step('keys'); $('back').onclick=()=>step('pick'); $('start').onclick=()=>begin(4);
+$('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>touch?begin(4):step('keys');                         // last time's keys are already filled in
+$('back').onclick=()=>step('pick'); $('start').onclick=()=>begin(4);
 
 const who=c=>players.length===1?(c==='Space'||c==='Enter'?players[0]:null):players[keys.indexOf(c)];
 addEventListener('keydown',e=>{
