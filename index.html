@@ -161,7 +161,7 @@ async function clip(k){
 }
 async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?'?'+n:''); await i.decode(); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
 const SKIN={}; for(const i of [1,2,3,4]) SKIN['rocket'+i]=new Image(), SKIN['paint'+i]=new Image();      // rockets: 1P pink, 2P blue, 3P green, 4P purple; paint = only the coloured parts, laid over the clips
-const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image(), poster=new Image(), smoke=new Image(), spark=new Image();
+const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), poster=new Image(), smoke=new Image(), spark=new Image();
 const HX=65, HY=787, HW=392, HH=136;      // smoke.png: 23 frames of the launch pad smoke, small to large
 const SX=160, SY=779, SW=206, SH=112;      // spark.png: 12 frames of the engines catching fire, then a 20-frame loop
 let painted; const ready=()=>painted??=Promise.all(Object.entries({poster,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14'))).catch(e=>{ painted=null; throw e });      // launch pad and the four rockets, needed before anything else
@@ -169,7 +169,7 @@ async function load(){
   failed=false; note('載入中 0%');
   try{
     const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
-    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14')),pic(smoke,'media/smoke.png?v=15'),pic(spark,'media/spark.png?v=15'),ready()]);
+    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14')),pic(smoke,'media/smoke.png?v=15'),pic(spark,'media/spark.png?v=15'),ready()]);
     $('note').hidden=true; allIn();
   }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
@@ -336,6 +336,8 @@ function press(p){
 }
 async function finish(){                         // most taps lands first, the others follow in order; the same number lands together
   landing=true; for(const p of players) p.push.classList.add('off');
+  const top=Math.max(...players.map(p=>p.taps)), first=players.filter(p=>p.taps===top);
+  if(first.length>1) first[Math.floor(Math.random()*first.length)].taps++;      // no draws: one of the leaders, at random, gets one more
   const ranks=[...new Set(players.map(p=>p.taps))].sort((a,b)=>b-a);
   await Promise.all(players.map(p=>land(p,ranks.indexOf(p.taps))));
   state='done'; rollTiles(new Set(),0); await wait(1200); if(players.length>1) $('again').hidden=false; else players[0].button('again','再看一次');
@@ -344,7 +346,7 @@ async function land(p,rank){                     // everybody goes dark together
   p.el.classList.add('dark'); await wait(1300+rank*FEEL.gap*1000);
   const down=new Promise(ok=>p.v_mars.onended=ok); await change(p,'mars'); p.el.classList.remove('dark');
   await down; await change(p,'base'); p.coming(0);
-  if(players.length>1&&!rank){ const tie=players.filter(o=>o.taps===p.taps).length>1; p.say(tie?wDraw:wWin); p.word.setAttribute('role','img'); p.word.setAttribute('aria-label',tie?'平手':'勝利') }
+  if(players.length>1&&!rank){ p.say(wWin); p.word.setAttribute('role','img'); p.word.setAttribute('aria-label','勝利') }
 }
 async function menu(){                           // back to choosing the players
   if(state!=='done') return; state='leave'; $('again').hidden=true; for(const p of players) p.push.classList.add('off');
