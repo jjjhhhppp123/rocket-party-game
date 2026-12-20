@@ -13,17 +13,22 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 #clips{position:absolute;left:50%;top:0;width:calc(100dvh*534/949);height:100%;translate:-50% 0;visibility:hidden;pointer-events:none}
 #clips video{position:absolute;inset:0;width:100%;height:100%}
 /* one window per player; --u = one drawing pixel */
-.panel{position:relative;width:var(--w);height:var(--h);overflow:hidden;background:#000 url(media/poster.png) center/cover;container-type:size;--u:min(calc(100cqh/949),calc(100cqw/400));--top:14}
-#stage[data-n="4"] .panel{--top:54}
+.panel{position:relative;width:var(--w);height:var(--h);overflow:hidden;background:#000 url(media/poster.png) center/cover;container-type:size;--u:min(calc(100cqh/949),calc(100cqw/400))}
 .panel canvas{position:absolute;left:50%;translate:-50% 0;image-rendering:pixelated;pointer-events:none}
 .panel .view{inset:0;translate:none;width:100%;height:100%;object-fit:cover}
 .panel .flame{top:calc(611/949*100cqh);width:calc(374/949*100cqh);height:calc(338/949*100cqh);opacity:0}
 .black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in-out}
 #stage .panel.dark .black{opacity:1}
-.panel .km{top:calc(var(--top)*var(--u));width:calc(534*var(--u));height:calc(96*var(--u));opacity:0;transition:opacity .3s}
-.panel .sum{top:calc((var(--top) + 46)*var(--u));width:calc(534*.7*var(--u));height:calc(80*.7*var(--u));image-rendering:auto;opacity:0;transition:opacity .3s}
+/* one line: player, key, kilometres, 領先; the big tap count under it */
+.info{position:absolute;left:50%;translate:-50% 0;top:calc(10*var(--u));height:calc(46*var(--u));display:flex;align-items:center;gap:calc(5*var(--u));pointer-events:none;transition:translate .2s}
+.info.on{translate:calc(-50% - 28*var(--u)) 0}      /* makes room for 領先 */
+.info canvas.tag,.info canvas.km{position:static;translate:none}
+.info .tag{height:calc(42*var(--u));image-rendering:auto}
+.info .km{height:calc(42*var(--u));opacity:0;transition:opacity .3s}
+.info img{position:absolute;left:calc(100% + 2*var(--u));top:50%;translate:0 -50%;height:calc(44*var(--u));visibility:hidden}
+.info.on img{visibility:visible}
+.panel .sum{top:calc(54*var(--u));width:calc(534*1.05*var(--u));height:calc(80*1.05*var(--u));opacity:0;transition:opacity .3s}
 .panel .km.on,.panel .flame.on,.panel .sum.on{opacity:1}
-.panel .tag{top:calc(10*var(--u));height:calc(46*var(--u));image-rendering:auto}
 .panel .word{top:calc(190*var(--u));height:calc(168*var(--u))}
 #stage[data-n="1"] .tag{display:none}
 /* plain square button: one picture per label, top half = up, bottom half = pressed */
@@ -104,7 +109,7 @@ const FEEL={
   fast:2.2,      // 最快的速度
   tap:.18,        // 每點一下增加多少速度
   fade:1.0,      // 停手後幾秒慢下來（越大滑行越久）
-  lead:45,       // 4P：每領先一個名次，火箭往前（往上）多少格
+  lead:55,       // 4P：每領先一個名次，火箭往前（往上）多少格
   gap:.8,         // 4P 降落：每個名次相隔幾秒（點最多的先降落）
   small:[.34,.8],   // 停手時的火焰 [長度, 寬度]（1 = 原本大小）
   big:[1.5,1.75],   // 最快時的火焰 [長度, 寬度]
@@ -155,12 +160,12 @@ async function clip(k){
   }
 }
 async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?'?'+n:''); await i.decode(); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
-const rocket=new Image(), fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image(), wLead=new Image();
+const rocket=new Image(), fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image();
 async function load(){
   failed=false; note('載入中 0%');
   try{
     const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
-    await Promise.all([worker(),worker(),worker(),...Object.entries({rocket,flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw,w_lead:wLead}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);
+    await Promise.all([worker(),worker(),worker(),...Object.entries({rocket,flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);
     $('note').hidden=true; allIn();
   }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
@@ -189,8 +194,8 @@ const FW=234, FH=379, SWAP=126/25, mix=(a,b,u)=>a+(b-a)*u, one=x=>Math.max(0,Mat
 class Player{
   constructor(i,n){
     this.i=i; this.scene=''; for(const k of ['launch','mars','base']) this['v_'+k]=n===4?FOUR[k][i]:V[k]; this.clip=this.v_launch; this.now=null; const el=this.el=document.createElement('div'); el.className='panel';
-    el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><canvas class="km" width="534" height="96" role="img" aria-label="飛行公里數"></canvas><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="300" height="168"></canvas><canvas class="tag"></canvas><button class="btn push off" data-label="go">加速</button>';
-    for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k);
+    el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><div class="info"><canvas class="tag"></canvas><canvas class="km" height="42" role="img" aria-label="飛行公里數"></canvas><img src="media/w_lead.png" alt="領先"></div><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="300" height="168"></canvas><button class="btn push off" data-label="go">加速</button>';
+    for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k); this.badge=el.querySelector('.info');
     this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.reset();
     if(n===4) letters(this.tag,(i+1)+'P',34,true,keyName(keys[i]));
     this.push.addEventListener('pointerdown',e=>{ if(e.button===0) press(this) });
@@ -208,8 +213,8 @@ class Player{
   }
   drawKm(n){                                       // thousands big, the fast last three digits small
     n=Math.floor(n); if(n===this.shownKm) return; this.shownKm=n;
-    const [a,w]=cells(String(Math.floor(n/1000)),4),[b,v]=cells(','+String(n%1000).padStart(3,'0'),3),[c,z]=cells('km',3), x=Math.round((534-w-4-v-6-z)/2), y=10, g=this.km.getContext('2d');
-    g.clearRect(0,0,534,96); inked(g,[...a.map(([i,j])=>[x+i,y+j,4]),...b.map(([i,j])=>[x+w+4+i,y+7+j,3]),...c.map(([i,j])=>[x+w+4+v+6+i,y+7+j,3])],3);
+    const [a,w]=cells(String(Math.floor(n/1000)),4),[b,v]=cells(','+String(n%1000).padStart(3,'0'),3),[c,z]=cells('km',3), x=4, y=4, W=w+4+v+6+z+8, g=this.km.getContext('2d');
+    if(this.km.width!==W) this.km.width=W; else g.clearRect(0,0,W,42); inked(g,[...a.map(([i,j])=>[x+i,y+j,4]),...b.map(([i,j])=>[x+w+4+i,y+7+j,3]),...c.map(([i,j])=>[x+w+4+v+6+i,y+7+j,3])],3);
   }
   drawSum(){                                       // 共點 N 下, live
     const n=this.taps; if(n===this.shownSum) return; this.shownSum=n;
@@ -239,9 +244,9 @@ class Player{
       if(this.scene==='fly'&&f>=SWITCH){ this.flying=true; this.pos=f; v.pause() } else if(this.scene==='fly'&&v.readyState>=2) this.pen.drawImage(v,0,0,534,949);
     }
     if(this.flying&&this.scene==='fly'){ this.pos+=dt*25*this.rate; const y=where(this.pos); this.need(y,want); under(y,(k,j)=>{ if(T[k].readyState>=2) this.pen.drawImage(T[k],0,j-y,534,TILE) }); this.lift+=(this.ahead()-this.lift)*(1-Math.exp(-dt/.3)); this.pen.drawImage(rocket,189,360-Math.round(this.lift)) }
-    if(this.scene==='fly'&&players.length>1&&this.ahead()===(players.length-1)*FEEL.lead) this.pen.drawImage(wLead,Math.round(267-wLead.width/2),364-Math.round(this.lift)-wLead.height);      // 領先, over the nose of the one in front
     this.drawFlame(dt);
   }
+  board(){ this.drawKm(this.flown); this.drawSum(); this.km.classList.add('on'); this.sum.classList.add('on') }
   ahead(){                                         // the more players behind, the further ahead the rocket; equal numbers stand level
     if(players.length===1) return 0; let n=0; for(const o of players) if(o!==this) n+=o.taps<this.taps?1:o.taps===this.taps?.5:0; return n*FEEL.lead;
   }
@@ -267,6 +272,7 @@ function tick(now){
     p.boost*=Math.exp(-dt/FEEL.fade); p.rate+=(Math.min(FEEL.fast,FEEL.slow+p.boost)-p.rate)*(1-Math.exp(-dt/.15));
     if(p.scene==='fly'||!landing) p.fly(dt,want);
     const goal=p.taps*FEEL.km; p.flown+=(goal-p.flown)*(1-Math.exp(-dt/.3)); if(goal-p.flown<1) p.flown=goal; if(km) p.drawKm(p.flown); p.drawSum();
+    p.badge.classList.toggle('on',p.scene==='fly'&&players.length>1&&p.ahead()===(players.length-1)*FEEL.lead);
   }
   rollTiles(want,now);
 }
@@ -277,14 +283,14 @@ async function begin(n){                         // leave the menu, show the lau
   if(state!=='menu') return; state='wait';
   stage.dataset.n=n; for(const p of players) p.el.remove(); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el));
   title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; document.activeElement.blur();
-  await loaded; if(n===4) await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players) p.button('go','加速');
+  await loaded; if(n===4) await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
   if(n===1){ state='ready'; return }             // one player: the first press starts the clock
   state='count'; await wait(700); for(const k of [3,2,1]){ for(const p of players) p.say(k); await wait(900) }
   for(const p of players) p.say(); go();
 }
 function go(){
   state='run'; landing=false; began=performance.now();
-  for(const p of players){ p.drawKm(0); p.drawSum(); p.km.classList.add('on'); p.sum.classList.add('on') }
+  for(const p of players) p.board();
   for(const p of players) change(p,'fly');
 }
 function press(p){
