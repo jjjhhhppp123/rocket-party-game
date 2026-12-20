@@ -78,9 +78,11 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .pick .btn{width:calc(29*var(--m))}
 .btn:disabled{opacity:.45;cursor:default}
 .keys .btn,.help .btn,.pick #help{width:calc(22*var(--m))}
-.help{bottom:4dvh}
-.card{display:flex;flex-direction:column;gap:calc(1.3*var(--m));max-width:95vw;padding:calc(2.2*var(--m)) calc(3*var(--m)) calc(3*var(--m));border:calc(.6*var(--m)) solid #14121e;background:#fff;box-shadow:inset 0 calc(-1*var(--m)) #a8aebe}
-.card div{display:flex;align-items:flex-start;gap:calc(1.6*var(--m))}
+.help{--m:min(1.2dvh,.8vw);inset:0;justify-content:center;gap:calc(2.4*var(--m));background:rgba(10,13,44,.86)}
+.cards{display:flex;gap:calc(2.4*var(--m))}
+.card{width:calc(58*var(--m));border:calc(.6*var(--m)) solid #14121e;background:#fff;box-shadow:inset 0 calc(-1*var(--m)) #a8aebe}
+.card img{display:block;width:100%;height:auto;image-rendering:pixelated;border-bottom:calc(.6*var(--m)) solid #14121e}
+.card div{display:flex;align-items:flex-start;gap:calc(1.6*var(--m));padding:calc(2*var(--m)) calc(2*var(--m)) calc(3*var(--m))}
 .card p{margin:0;display:flex;flex-wrap:wrap}
 .card canvas{height:calc(4.9*var(--m))}
 .card .no{background:#ffd75a;width:calc(4.9*var(--m));object-fit:contain;flex:none}
@@ -89,7 +91,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .key{width:calc(13*var(--m));height:calc(11.5*var(--m));padding:0 4%;border:calc(.6*var(--m)) solid #14121e;background:#fff;box-shadow:inset 0 calc(-1.3*var(--m)) #a8aebe;cursor:pointer;display:grid;place-items:center}
 .key canvas{height:calc(7*var(--m));max-width:100%;object-fit:contain;translate:0 calc(-.5*var(--m))}
 .key.wait{background:#ffd75a;box-shadow:inset 0 calc(-1.3*var(--m)) #d89a20}
-@media (max-aspect-ratio:6/5){ .pick{bottom:19dvh} .keys{bottom:17dvh} .menu{--m:min(1dvh,1.45vw)} .help{--m:min(1.1dvh,1.6vw);bottom:20dvh} }
+@media (max-aspect-ratio:6/5){ .pick{bottom:19dvh} .keys{bottom:17dvh} .menu{--m:min(1dvh,1.45vw)} .help{--m:min(.95dvh,1.6vw)} .cards{flex-direction:column} }
 </style>
 </head>
 <body>
@@ -99,7 +101,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
   <button id="play">PLAY GAME</button>
 </div>
 <div class="menu pick"><canvas id="ask"></canvas><div class="row"><button class="btn" id="p1" data-label="1p">1P</button><button class="btn" id="p4" data-label="4p">4P</button></div><button class="btn" id="help" data-label="help">教學</button></div>
-<div class="menu help"><canvas id="how"></canvas><div class="card" id="card"></div><div class="row"><button class="btn" id="hback" data-label="back">返回</button></div></div>
+<div class="menu help"><canvas id="how"></canvas><div class="cards" id="cards"></div><div class="row"><button class="btn" id="hback" data-label="back">返回</button></div></div>
 <div class="menu keys"><div class="row" id="slots"></div><canvas class="hint" id="hint"></canvas><div class="row"><button class="btn" id="back" data-label="back">返回</button><button class="btn" id="start" data-label="start">開始</button></div></div>
 </section>
 <main id="stage" data-n="1">
@@ -420,9 +422,11 @@ title.addEventListener('click',e=>{ if(e.target.closest('button')) play('click')
 $('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>touch?begin(4):step('keys');                         // last time's keys are already filled in
 $('help').onclick=()=>step('help');
 /* 4P 教學：每一行是一個步驟，「|」是螢幕窄的時候可以換行的地方 */
-const HELP=[touch?'每人一個畫面，|按自己的「加速」':'每人選一個按鍵，|當自己的加速鍵','時間 '+FEEL.round+' 秒，降落火星時|按最多下的人勝利'];
+const HELP=[touch?'每人一個畫面，|按自己的「加速」':'每人選一個按鍵，|當自己的加速鍵','時間 '+FEEL.round+' 秒，降落目的地時|按最多下的人勝利'];
 letters($('how'),'4P 遊玩教學',38);
-HELP.forEach((t,i)=>{ const d=document.createElement('div'), q=document.createElement('p'), add=(o,x,k)=>{ const c=document.createElement('canvas'); if(k) c.className=k; letters(c,x,30,false); o.append(c) }; add(d,String(i+1),'no'); for(const x of t.split('|')) add(q,x); d.append(q); $('card').append(d) });
+HELP.forEach((t,i)=>{
+  const card=document.createElement('div'), im=new Image(), d=document.createElement('div'), q=document.createElement('p'), add=(o,x,k)=>{ const c=document.createElement('canvas'); if(k) c.className=k; letters(c,x,30,false); o.append(c) };
+  card.className='card'; im.src='media/help'+(i+1)+'.png?v=23'; im.alt=''; im.width=300; im.height=170; add(d,String(i+1),'no'); for(const x of t.split('|')) add(q,x); d.append(q); card.append(im,d); $('cards').append(card) });
 $('hback').onclick=()=>step('pick'); $('back').onclick=()=>step('pick'); $('start').onclick=()=>begin(4);
 
 const who=c=>players.length===1?(c==='Space'||c==='Enter'?players[0]:null):players[keys.indexOf(c)];
