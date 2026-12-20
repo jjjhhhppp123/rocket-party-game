@@ -17,7 +17,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 #stage[data-n="4"] .panel{--top:54}
 .panel canvas{position:absolute;left:50%;translate:-50% 0;image-rendering:pixelated;pointer-events:none}
 .panel .view{inset:0;translate:none;width:100%;height:100%;object-fit:cover}
-.panel .flame{top:calc(781/949*100cqh);width:calc(374/949*100cqh);height:calc(168/949*100cqh);opacity:0}
+.panel .flame{top:calc(611/949*100cqh);width:calc(374/949*100cqh);height:calc(338/949*100cqh);opacity:0}
 .black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in-out}
 #stage .panel.dark .black{opacity:1}
 .panel .km{top:calc(var(--top)*var(--u));width:calc(534*var(--u));height:calc(96*var(--u));opacity:0;transition:opacity .3s}
@@ -104,7 +104,8 @@ const FEEL={
   fast:2.2,      // 最快的速度
   tap:.18,        // 每點一下增加多少速度
   fade:1.0,      // 停手後幾秒慢下來（越大滑行越久）
-  gap:2,         // 4P 降落：每個名次相隔幾秒（點最多的先降落）
+  lead:45,       // 4P：每領先一個名次，火箭往前（往上）多少格
+  gap:.8,         // 4P 降落：每個名次相隔幾秒（點最多的先降落）
   small:[.34,.8],   // 停手時的火焰 [長度, 寬度]（1 = 原本大小）
   big:[1.5,1.75],   // 最快時的火焰 [長度, 寬度]
 };
@@ -154,12 +155,12 @@ async function clip(k){
   }
 }
 async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?'?'+n:''); await i.decode(); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
-const rocket=new Image(), fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image();
+const rocket=new Image(), fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image(), wLead=new Image();
 async function load(){
   failed=false; note('載入中 0%');
   try{
     const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
-    await Promise.all([worker(),worker(),worker(),...Object.entries({rocket,flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);
+    await Promise.all([worker(),worker(),worker(),...Object.entries({rocket,flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw,w_lead:wLead}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);
     $('note').hidden=true; allIn();
   }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
@@ -188,7 +189,7 @@ const FW=234, FH=379, SWAP=126/25, mix=(a,b,u)=>a+(b-a)*u, one=x=>Math.max(0,Mat
 class Player{
   constructor(i,n){
     this.i=i; this.scene=''; for(const k of ['launch','mars','base']) this['v_'+k]=n===4?FOUR[k][i]:V[k]; this.clip=this.v_launch; this.now=null; const el=this.el=document.createElement('div'); el.className='panel';
-    el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="168"></canvas><div class="black"></div><canvas class="km" width="534" height="96" role="img" aria-label="飛行公里數"></canvas><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="300" height="168"></canvas><canvas class="tag"></canvas><button class="btn push off" data-label="go">加速</button>';
+    el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><canvas class="km" width="534" height="96" role="img" aria-label="飛行公里數"></canvas><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="300" height="168"></canvas><canvas class="tag"></canvas><button class="btn push off" data-label="go">加速</button>';
     for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k);
     this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.reset();
     if(n===4) letters(this.tag,(i+1)+'P',34,true,keyName(keys[i]));
@@ -196,7 +197,7 @@ class Player{
     for(const t of ['pointerup','pointercancel','pointerleave']) this.push.addEventListener(t,()=>this.up());
     this.push.addEventListener('contextmenu',e=>e.preventDefault());
   }
-  reset(){ this.boost=0; this.rate=FEEL.slow; this.taps=this.flown=this.ft=this.pos=0; this.size=1; this.flying=false; this.shownKm=this.shownSum=null; this.say() }
+  reset(){ this.boost=0; this.rate=FEEL.slow; this.taps=this.flown=this.ft=this.pos=0; this.size=1; this.lift=0; this.flying=false; this.shownKm=this.shownSum=null; this.say() }
   button(label,text){ this.push.dataset.label=label; this.push.textContent=text; this.push.classList.remove('off','down') }
   down(){ clearTimeout(this.t); this.push.classList.add('down') }
   up(){ clearTimeout(this.t); this.t=setTimeout(()=>this.push.classList.remove('down'),60) }      // stays in long enough to be seen
@@ -224,11 +225,11 @@ class Player{
     const s=this.size, L=s<1?mix(FEEL.small[0],1,s):mix(1,FEEL.big[0],s-1), B=s<1?mix(FEEL.small[1],1,s):mix(1,FEEL.big[1],s-1);
     this.ft=t<SWAP+.1?Math.floor(t*25):this.ft+dt*25;                        // it always flickers at the same pace, only its size follows the speed
     const n=Math.floor(this.ft)%38, sx=n%10*FW, sy=Math.floor(n/10)*FH;
-    fp.imageSmoothingEnabled=false; fp.clearRect(0,0,374,168);
-    for(let y=3;y<168;y++){                         // row by row: nozzles keep their width, the tail spreads or narrows
+    fp.imageSmoothingEnabled=false; fp.clearRect(0,0,374,338); const top=170-Math.round(this.lift);
+    for(let y=3;y<338-top;y++){                         // row by row: nozzles keep their width, the tail spreads or narrows
       const q=Math.floor(3+(y-3)/L); if(q>=FH) break;
-      const k=Math.min(1,(y-3)/70), w=Math.round(FW/2*(1+(B-1)*k))*2; fp.drawImage(fire,sx,sy+q,FW,1,187-w/2,y,w,1); }
-    fp.drawImage(cap,0,n*8,FW,8,187-FW/2,0,FW,8);
+      const k=Math.min(1,(y-3)/70), w=Math.round(FW/2*(1+(B-1)*k))*2; fp.drawImage(fire,sx,sy+q,FW,1,187-w/2,top+y,w,1); }
+    fp.drawImage(cap,0,n*8,FW,8,187-FW/2,top,FW,8);
   }
   fly(dt,want){                                    // taps move the scroll, the whale, galaxy and stars in it keep their own time
     const v=this.clip;
@@ -237,8 +238,12 @@ class Player{
       const f=v.currentTime*25; if(f>150) this.need(where(SWITCH),want);
       if(this.scene==='fly'&&f>=SWITCH){ this.flying=true; this.pos=f; v.pause() } else if(this.scene==='fly'&&v.readyState>=2) this.pen.drawImage(v,0,0,534,949);
     }
-    if(this.flying&&this.scene==='fly'){ this.pos+=dt*25*this.rate; const y=where(this.pos); this.need(y,want); under(y,(k,j)=>{ if(T[k].readyState>=2) this.pen.drawImage(T[k],0,j-y,534,TILE) }); this.pen.drawImage(rocket,189,360) }
+    if(this.flying&&this.scene==='fly'){ this.pos+=dt*25*this.rate; const y=where(this.pos); this.need(y,want); under(y,(k,j)=>{ if(T[k].readyState>=2) this.pen.drawImage(T[k],0,j-y,534,TILE) }); this.lift+=(this.ahead()-this.lift)*(1-Math.exp(-dt/.3)); this.pen.drawImage(rocket,189,360-Math.round(this.lift)) }
+    if(this.scene==='fly'&&players.length>1&&this.ahead()===(players.length-1)*FEEL.lead) this.pen.drawImage(wLead,Math.round(267-wLead.width/2),364-Math.round(this.lift)-wLead.height);      // 領先, over the nose of the one in front
     this.drawFlame(dt);
+  }
+  ahead(){                                         // the more players behind, the further ahead the rocket; equal numbers stand level
+    if(players.length===1) return 0; let n=0; for(const o of players) if(o!==this) n+=o.taps<this.taps?1:o.taps===this.taps?.5:0; return n*FEEL.lead;
   }
   need(y,want){ under(y,k=>want.add(k)); under(y-450,k=>want.add(k)) }
 }
