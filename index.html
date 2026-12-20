@@ -78,7 +78,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .pick .btn{width:calc(29*var(--m))}
 .btn:disabled{opacity:.45;cursor:default}
 .keys .btn,.help .btn,.pick #help{width:calc(22*var(--m))}
-.help{--m:min(1.3dvh,1.1vw);inset:0;justify-content:center;gap:calc(2*var(--m));background:rgba(10,13,44,.78)}
+.help{bottom:4dvh}
 .card{display:flex;flex-direction:column;gap:calc(1.3*var(--m));max-width:95vw;padding:calc(2.2*var(--m)) calc(3*var(--m)) calc(3*var(--m));border:calc(.6*var(--m)) solid #14121e;background:#fff;box-shadow:inset 0 calc(-1*var(--m)) #a8aebe}
 .card div{display:flex;align-items:flex-start;gap:calc(1.6*var(--m))}
 .card p{margin:0;display:flex;flex-wrap:wrap}
@@ -89,7 +89,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .key{width:calc(13*var(--m));height:calc(11.5*var(--m));padding:0 4%;border:calc(.6*var(--m)) solid #14121e;background:#fff;box-shadow:inset 0 calc(-1.3*var(--m)) #a8aebe;cursor:pointer;display:grid;place-items:center}
 .key canvas{height:calc(7*var(--m));max-width:100%;object-fit:contain;translate:0 calc(-.5*var(--m))}
 .key.wait{background:#ffd75a;box-shadow:inset 0 calc(-1.3*var(--m)) #d89a20}
-@media (max-aspect-ratio:6/5){ .pick{bottom:19dvh} .keys{bottom:17dvh} .menu{--m:min(1dvh,1.45vw)} .help{--m:min(1.1dvh,1.6vw)} }
+@media (max-aspect-ratio:6/5){ .pick{bottom:19dvh} .keys{bottom:17dvh} .menu{--m:min(1dvh,1.45vw)} .help{--m:min(1.1dvh,1.6vw);bottom:20dvh} }
 </style>
 </head>
 <body>
@@ -420,7 +420,7 @@ title.addEventListener('click',e=>{ if(e.target.closest('button')) play('click')
 $('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>touch?begin(4):step('keys');                         // last time's keys are already filled in
 $('help').onclick=()=>step('help');
 /* 4P 教學：每一行是一個步驟，「|」是螢幕窄的時候可以換行的地方 */
-const HELP=[touch?'每人一個畫面，|按自己的「加速」':'每人選一個按鍵，|當自己的加速鍵','倒數 3、2、1 時，|可以先按著玩噴火，|不算次數','倒數結束就一直按，|'+FEEL.round+' 秒內按越多下越好','次數最高會標示「領先」，|火箭也飛在最前面','時間到降落火星，|按最多下的人勝利','第一名同分時，|隨機一人加 1 下'];
+const HELP=[touch?'每人一個畫面，|按自己的「加速」':'每人選一個按鍵，|當自己的加速鍵','時間 '+FEEL.round+' 秒，降落火星時|按最多下的人勝利'];
 letters($('how'),'4P 遊玩教學',38);
 HELP.forEach((t,i)=>{ const d=document.createElement('div'), q=document.createElement('p'), add=(o,x,k)=>{ const c=document.createElement('canvas'); if(k) c.className=k; letters(c,x,30,false); o.append(c) }; add(d,String(i+1),'no'); for(const x of t.split('|')) add(q,x); d.append(q); $('card').append(d) });
 $('hback').onclick=()=>step('pick'); $('back').onclick=()=>step('pick'); $('start').onclick=()=>begin(4);
