@@ -20,12 +20,11 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in-out}
 #stage .panel.dark .black{opacity:1}
 /* one line: player, key, kilometres, 領先; the big tap count under it */
-.info{position:absolute;left:50%;translate:-50% 0;top:calc(10*var(--u));height:calc(46*var(--u));display:flex;align-items:center;gap:calc(5*var(--u));pointer-events:none;transition:translate .2s}
-.info.on{translate:calc(-50% - 28*var(--u)) 0}      /* makes room for 領先 */
+.info{--v:min(var(--u),calc(100cqw/(var(--W) + 92)));position:absolute;left:max(calc(86*var(--v)),calc(50% - var(--W)/2*var(--v)));top:calc(10*var(--u));height:calc(46*var(--u));display:flex;align-items:center;gap:calc(5*var(--v));pointer-events:none}      /* never moves: --W is its full width, 領先 has its own place in front */
 .info canvas.tag,.info canvas.km{position:static;translate:none}
-.info .tag{height:calc(42*var(--u));image-rendering:auto}
-.info .km{height:calc(42*var(--u));opacity:0;transition:opacity .3s}
-.info img{position:absolute;left:calc(100% + 2*var(--u));top:50%;translate:0 -50%;height:calc(44*var(--u));visibility:hidden}
+.info .tag{height:calc(42*var(--v));image-rendering:auto}
+.info .km{height:calc(42*var(--v));opacity:0;transition:opacity .3s}
+.info img{position:absolute;right:calc(100% + 4*var(--v));top:50%;translate:0 -50%;height:calc(44*var(--v));visibility:hidden}
 .info.on img{visibility:visible}
 .panel .sum{top:calc(54*var(--u));width:calc(534*1.05*var(--u));height:calc(80*1.05*var(--u));opacity:0;transition:opacity .3s}
 .panel .km.on,.panel .flame.on,.panel .sum.on{opacity:1}
@@ -178,6 +177,7 @@ $('note').onclick=()=>{ if(failed) load() };
 /* ---- pixel lettering ---- */
 const GLYPH={'0':'01110 10001 10001 10001 10001 10001 01110','1':'00100 01100 00100 00100 00100 00100 01110','2':'01110 10001 00001 00110 01000 10000 11111','3':'01110 10001 00001 00110 00001 10001 01110','4':'00010 00110 01010 10010 11111 00010 00010','5':'11111 10000 11110 00001 00001 10001 01110','6':'01110 10000 11110 10001 10001 10001 01110','7':'11111 00001 00010 00100 00100 00100 00100','8':'01110 10001 10001 01110 10001 10001 01110','9':'01110 10001 10001 01111 00001 00001 01110',',':'00 00 00 00 00 01 10','k':'1000 1001 1010 1100 1010 1001 1001','m':'00000 00000 11110 10101 10101 10101 10101'};
 function cells(text,q){ let x=0; const out=[]; for(const c of text){ const rows=GLYPH[c].split(' '); rows.forEach((r,y)=>[...r].forEach((b,i)=>{ if(b==='1') out.push([(x+i)*q,y*q]) })); x+=rows[0].length+1 } return [out,(x-1)*q] }
+const KM_T=cells('88',4)[1], KM_W=4+KM_T+4+cells(',888',3)[1]+6+cells('km',3)[1]+4, SUM_W=cells('888',7)[1];      // room for 99,999 km and 999 taps
 function inked(g,list,rim=4){ for(const [col,e,drop] of [['#1c183e',rim,rim*2+1],['#b0b7c8',rim>3?1:0,rim>3?5:2],['#ffffff',rim>3?1:0,0]]){ g.fillStyle=col; for(const [i,j,q] of list) g.fillRect(i-e,j-e,q+e*2,q+e*2+drop) } }   // dark rim, grey thickness, white face
 function letters(c,text,size,rim=true,box=''){   // any text as hard-edged pixels; box = a key name in a white square after it
   const font='900 '+size+'px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif', P=rim?6:1, g=c.getContext('2d',{willReadFrequently:true});
@@ -201,10 +201,10 @@ const TEXT={};
 class Player{
   constructor(i,n){
     this.i=i; this.scene=''; for(const k of ['launch','mars','base']) this['v_'+k]=n===4?FOUR[k][i]:V[k]; this.clip=this.v_launch; this.now=null; const el=this.el=document.createElement('div'); el.className='panel';
-    el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><div class="info"><canvas class="tag"></canvas><canvas class="km" height="42" role="img" aria-label="飛行公里數"></canvas><img src="media/w_lead.png" alt="領先"></div><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="380" height="168"></canvas><button class="btn push off" data-label="go">加速</button>';
+    el.innerHTML=`<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><div class="info"><img src="media/w_lead.png" alt="領先"><canvas class="tag"></canvas><canvas class="km" width="${KM_W}" height="42" role="img" aria-label="飛行公里數"></canvas></div><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="380" height="168"></canvas><button class="btn push off" data-label="go">加速</button>`;
     for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k); this.badge=el.querySelector('.info');
     this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.rocket=SKIN['rocket'+(i+1)]; this.paint=SKIN['paint'+(i+1)]; this.pen.drawImage(poster,0,0,534,949); this.tint(0); this.reset();      // in its own colour from the very first picture
-    if(n===4) letters(this.tag,(i+1)+'P',34,true,keyName(keys[i]));
+    if(n===4) letters(this.tag,(i+1)+'P',34,true,keyName(keys[i])); this.badge.style.setProperty('--W',KM_W+(n===4?Math.round(this.tag.width/this.tag.height*42)+5:0));
     this.push.addEventListener('pointerdown',e=>{ if(e.button===0) press(this) });
     for(const t of ['pointerup','pointercancel','pointerleave']) this.push.addEventListener(t,()=>this.up());
     this.push.addEventListener('contextmenu',e=>e.preventDefault());
@@ -220,13 +220,13 @@ class Player{
   }
   drawKm(n){                                       // thousands big, the fast last three digits small
     n=Math.floor(n); if(n===this.shownKm) return; this.shownKm=n;
-    const [a,w]=cells(String(Math.floor(n/1000)),4),[b,v]=cells(','+String(n%1000).padStart(3,'0'),3),[c,z]=cells('km',3), x=4, y=4, W=w+4+v+6+z+8, g=this.km.getContext('2d');
-    if(this.km.width!==W) this.km.width=W; else g.clearRect(0,0,W,42); inked(g,[...a.map(([i,j])=>[x+i,y+j,4]),...b.map(([i,j])=>[x+w+4+i,y+7+j,3]),...c.map(([i,j])=>[x+w+4+v+6+i,y+7+j,3])],3);
+    const [a,w]=cells(String(Math.floor(n/1000)),4),[b,v]=cells(','+String(n%1000).padStart(3,'0'),3),[c]=cells('km',3), x=4+KM_T, y=4, g=this.km.getContext('2d');      // every digit has its fixed place
+    g.clearRect(0,0,KM_W,42); inked(g,[...a.map(([i,j])=>[x-w+i,y+j,4]),...b.map(([i,j])=>[x+4+i,y+7+j,3]),...c.map(([i,j])=>[x+4+v+6+i,y+7+j,3])],3);
   }
   drawSum(){                                       // 共點 N 下, live
     const n=this.taps; if(n===this.shownSum) return; this.shownSum=n;
-    const c=this.sum, g=c.getContext('2d'), [a,w]=cells(String(n),7), x=Math.round((534-wTap.width-wTimes.width-w-16)/2), l=x+wTap.width+8;
-    c.setAttribute('aria-label','共點 '+n+' 下'); g.clearRect(0,0,534,80); g.drawImage(wTap,x,6); g.drawImage(wTimes,l+w+8,6); inked(g,a.map(([i,j])=>[l+i,8+j,7]));
+    const c=this.sum, g=c.getContext('2d'), [a,w]=cells(String(n),7), x=Math.round((534-wTap.width-wTimes.width-SUM_W-16)/2), l=x+wTap.width+8, d=l+Math.round((SUM_W-w)/2);
+    c.setAttribute('aria-label','共點 '+n+' 下'); g.clearRect(0,0,534,80); g.drawImage(wTap,x,6); g.drawImage(wTimes,l+SUM_W+8,6); inked(g,a.map(([i,j])=>[d+i,8+j,7]));
   }
   // the flame is its own layer: 38-frame loop, longer and wider with speed, short and thin when slow
   drawFlame(dt){
