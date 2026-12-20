@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>火箭發射</title>
+<title>台南衝衝衝</title>
 <style>
 :root{
   --night:#0a0d2c;
@@ -34,9 +34,30 @@ body{background:var(--night);font-family:"Microsoft JhengHei","PingFang TC","Not
 #sum{position:absolute;left:50%;translate:-50% 0;top:calc(136/949*100cqh);width:calc(534/949*100cqh);height:calc(80/949*100cqh);image-rendering:pixelated;pointer-events:none;opacity:0;transition:opacity .4s}
 #km.on,#flame.on,#sum.on{opacity:1}
 #flame{position:absolute;left:50%;translate:-50% 0;top:calc(781/949*100cqh);width:calc(374/949*100cqh);height:calc(168/949*100cqh);image-rendering:pixelated;pointer-events:none;opacity:0}
+/* title page: wide picture on computers, tall one on phones */
+#title{position:fixed;inset:0;z-index:10;background:#000;overflow:hidden;transition:opacity .5s}
+#title[hidden]{display:none}
+#title.out{opacity:0}
+#art{position:absolute;left:50%;top:0;translate:-50% 0;width:max(100vw,calc(100dvh*1672/941));aspect-ratio:1672/941;transition:opacity .5s}
+#title.dim #art{opacity:0}
+#art picture,#bg{display:block;width:100%;height:100%;object-fit:cover}
+#logo{display:none}
+#play{position:absolute;left:50.6%;top:calc(660/941*100%);translate:-50% -50%;width:calc(638/1672*100%);aspect-ratio:638/104;padding:0;border:0;background:url(media/title_play.png) 0 0/100% 100% no-repeat;font-size:0;cursor:pointer;touch-action:manipulation}
+#play:active,#title.dim #play{translate:-50% calc(-50% + .5vmin)}
+#play:focus-visible{outline:3px solid #fff;outline-offset:6px}
+@media (max-aspect-ratio:6/5){
+  #art{width:min(100vw,calc(100dvh*534/949));height:100dvh;aspect-ratio:auto;overflow:hidden}
+  #logo{display:block;position:absolute;left:50%;top:32.2%;translate:-49.3% -50%;width:99%}
+  #play{left:50%;top:65%;width:60%}
+}
 </style>
 </head>
 <body>
+<section id="title"><div id="art">
+  <picture><source media="(max-aspect-ratio:6/5)" srcset="media/title_tall.webp"><img id="bg" src="media/title_wide.webp" alt="" draggable="false"></picture>
+  <img id="logo" src="media/title_logo.webp" alt="台南衝衝衝" draggable="false">
+  <button id="play">PLAY GAME</button>
+</div></section>
 <main id="stage">
   <img id="poster" src="media/poster.png" alt="">
   <video id="v-idle" muted playsinline loop></video>
@@ -195,6 +216,11 @@ function tick(now){
 }
 requestAnimationFrame(tick);
 
+// title page: the game loads behind it, PLAY GAME lets you in
+const title=$('title'); let entering=false;
+async function enter(){ if(entering) return; entering=true; title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; $('play').blur() }
+$('play').onclick=enter;
+
 let up=0;
 async function press(){
   if(push.disabled||push.classList.contains('off')) return;
@@ -207,14 +233,14 @@ function release(){ clearTimeout(up); up=setTimeout(()=>push.classList.remove('d
 push.addEventListener('pointerdown',e=>{ if(e.button===0) press() });
 for(const n of ['pointerup','pointercancel']) addEventListener(n,release);
 push.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('keydown',e=>{ if(e.code==='Space'||e.code==='Enter'){ e.preventDefault(); if(!e.repeat) press() } });
+addEventListener('keydown',e=>{ if(e.code==='Space'||e.code==='Enter'){ e.preventDefault(); if(e.repeat) return; title.hidden?press():enter() } });
 addEventListener('keyup',e=>{ if(e.code==='Space'||e.code==='Enter') release() });
 
 V.launch.onended=()=>{ if(state==='run') takeoffDone() };
 async function finish(){ landing=true; push.classList.add('off'); black.classList.add('on'); await wait(1300); await play('mars'); black.classList.remove('on') }   // fade out, fade in above Mars
 V.mars.onended=async()=>{ if(state!=='run') return; await play('base'); drawSum(taps); $('sum').classList.add('on'); state='done'; await wait(1200); button('again','再看一次') };
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&cur&&cur.paused&&!cur.ended) cur.play().catch(()=>{}) });
-load();
+Promise.race([$('bg').decode().catch(()=>{}),wait(4000)]).then(load);      // the title picture comes first, then the clips
 </script>
 </body>
 </html>
