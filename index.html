@@ -28,7 +28,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 #stage[data-n="1"] .tag{display:none}
 /* plain square button: one picture per label, top half = up, bottom half = pressed */
 .btn{aspect-ratio:176/74;padding:0;border:0;cursor:pointer;background:0 0/100% 200% no-repeat;image-rendering:pixelated;font-size:0;touch-action:manipulation}
-.btn.down,.menu .btn:active{background-position-y:100%}
+.btn.down,.menu .btn:not(:disabled):active{background-position-y:100%}
 .btn:focus-visible,.key:focus-visible{outline:3px solid #fff;outline-offset:3px}
 [data-label=go]{background-image:url(media/btn_go.png)}
 [data-label=again]{background-image:url(media/btn_again.png)}
@@ -71,6 +71,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .menu .hint{height:calc(5.6*var(--m))}
 .row{display:flex;gap:calc(3*var(--m))}
 .pick .btn{width:calc(29*var(--m))}
+.btn:disabled{opacity:.45;cursor:default}
 .keys .btn{width:calc(22*var(--m))}
 .slot{display:flex;flex-direction:column;align-items:center;gap:calc(.6*var(--m))}
 .slot canvas{height:calc(5.4*var(--m))}
@@ -107,7 +108,6 @@ const FEEL={
   big:[1.5,1.75],   // 最快時的火焰 [長度, 寬度]
 };
 
-const KEYS=['KeyA','KeyF','KeyJ','KeyL'];      // 4P 預設按鍵（遊戲裡可以自己改）
 
 const $=id=>document.getElementById(id), stage=$('stage'), title=$('title'), wait=ms=>new Promise(r=>setTimeout(r,ms));
 const clipEl=()=>{ const v=document.createElement('video'); v.muted=v.playsInline=true; v.setAttribute('muted',''); v.setAttribute('playsinline',''); $('clips').append(v); return v };
@@ -304,19 +304,22 @@ async function menu(){                           // back to choosing the players
 $('again').onclick=menu;
 
 /* ---- title page, players, keys ---- */
-let keys=KEYS.slice(), asking=-1; try{ const k=JSON.parse(localStorage.getItem('keys4')); if(Array.isArray(k)&&k.length===4&&new Set(k).size===4&&k.every(x=>typeof x==='string')) keys=k }catch(e){}
+let keys=['','','',''], asking=-1; try{ const k=JSON.parse(localStorage.getItem('keys4p')); if(Array.isArray(k)&&k.length===4&&new Set(k).size===4&&k.every(x=>typeof x==='string'&&x)) keys=k }catch(e){}
 const NAMES={Space:'空白',Enter:'Enter',Backspace:'←刪',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',NumpadEnter:'數Ent',NumpadAdd:'數+',NumpadSubtract:'數-',NumpadMultiply:'數*',NumpadDivide:'數/',NumpadDecimal:'數.'};
-const keyName=c=>NAMES[c]||(/^(Key|Digit)(.)$/.exec(c)||[])[2]||(/^Numpad(\d)$/.test(c)?'數'+c.slice(6):''), step=s=>{ title.dataset.step=s; ask(-1) };
+const keyName=c=>NAMES[c]||(/^(Key|Digit)(.)$/.exec(c)||[])[2]||(/^Numpad(\d)$/.test(c)?'數'+c.slice(6):''), step=s=>{ title.dataset.step=s; ask(s==='keys'&&!touch?keys.indexOf(''):-1) };
+const touch=matchMedia('(hover:none) and (pointer:coarse)').matches;      // phones have no keyboard: the buttons on screen are enough
 const slots=[0,1,2,3].map(i=>{ const d=document.createElement('div'); d.className='slot'; d.innerHTML='<canvas></canvas><button class="key"><canvas></canvas></button>'; $('slots').append(d); letters(d.firstChild,(i+1)+'P',30); d.lastChild.onclick=()=>ask(asking===i?-1:i); return d.lastChild });
+if(touch) $('slots').style.display='none';
 const hint=t=>letters($('hint'),t,38);
 function ask(i){                                 // waiting for a new key for player i
   asking=i; slots.forEach((b,j)=>{ b.classList.toggle('wait',j===i); letters(b.firstChild,j===i?'?':keyName(keys[j]),30,false); b.setAttribute('aria-label',(j+1)+'P 按鍵 '+keyName(keys[j])) });
-  hint(i<0?'點格子可以換按鍵':'請按 '+(i+1)+'P 要用的按鍵');
+  $('start').disabled=!touch&&keys.includes('');
+  hint(i<0?touch?'直接按各自畫面的按鈕':(keys.includes('')?'點格子設定按鍵':'點格子可以換按鍵'):'請按 '+(i+1)+'P 要用的按鍵');
 }
 function setKey(c){
-  if(c==='Escape') return ask(-1); if(!keyName(c)) return hint('這個鍵不能用，請換一個');
-  const i=asking, j=keys.indexOf(c); if(j>=0) keys[j]=keys[i]; keys[i]=c;                // already taken: the two players swap
-  try{ localStorage.setItem('keys4',JSON.stringify(keys)) }catch(e){} slots[i].blur(); ask(-1);
+  if(c==='Escape') return ask(-1); if(!c||!keyName(c)) return hint('這個鍵不能用，請換一個');
+  const i=asking, j=keys.indexOf(c); if(j>=0&&j!==i&&!keys[i]) return hint('這個鍵 '+(j+1)+'P 已經用了'); if(j>=0) keys[j]=keys[i]; keys[i]=c;      // changing to a taken key swaps the two players
+  try{ localStorage.setItem('keys4p',JSON.stringify(keys)) }catch(e){} slots[i].blur(); ask(keys.indexOf(''));      // on to the next player without a key
 }
 letters($('ask'),'選擇遊玩人數',38); ask(-1);
 $('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>step('keys'); $('back').onclick=()=>step('pick'); $('start').onclick=()=>begin(4);
