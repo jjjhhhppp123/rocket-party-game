@@ -189,7 +189,7 @@ async function clip(k){
   const url='media/'+k+'.mp4', web=location.protocol.startsWith('http');
   for(let n=1;;n++){
     try{
-      if(web&&n<=3){ const u=URL.createObjectURL(await grab(url,k)); try{ await open(A[k],u,true) }catch(e){ URL.revokeObjectURL(u); throw e } }
+      if(web&&n<=3){ const u=URL.createObjectURL(await grab(url,k)); try{ const old=A[k].src; await open(A[k],u,true); if(old.startsWith('blob:')) URL.revokeObjectURL(old) }catch(e){ URL.revokeObjectURL(u); throw e } }
       else await open(A[k],url);
       got[k]=BYTES[k]; progress(); return;
     }catch(e){ console.warn('retry',k,n,e&&e.message); if(n>=5) throw e; await wait(500*n) }
@@ -229,6 +229,15 @@ async function lost(){                           // a clip was dropped by the ph
   try{ await Promise.all(everyClip().filter(gone).map(v=>open(v,v.src,true))) }
   catch(e){ if(state!=='menu') return; console.warn('reopen',e.message); for(const k in A) if(gone(A[k])){ here.delete(k); got[k]=0 } copies=null; allSet=false; failed=true; step('play'); $('play').hidden=true; $('load').hidden=false; question(true) }
 }
+// nothing is left behind: old windows are emptied after a round, and leaving or reloading the page gives back every clip, picture and sound at once
+function wipe(el){ for(const c of el.querySelectorAll('canvas')) c.width=c.height=0; el.remove() }
+addEventListener('pagehide',()=>{
+  for(const c of stops) c.abort();
+  for(const v of everyClip()){ const u=v.src; v.oncanplay=v.onerror=null; v.pause(); v.removeAttribute('src'); v.load(); if(u.startsWith('blob:')) URL.revokeObjectURL(u) }
+  for(const c of document.querySelectorAll('canvas')) c.width=c.height=0;
+  if(ac) ac.close().catch(()=>{});
+});
+addEventListener('pageshow',e=>{ if(e.persisted) location.reload() });      // came back with the back button: start fresh
 let before=-1;
 setInterval(()=>{
   if(document.hidden) return; if(allSet){ if(state==='menu'&&everyClip().some(gone)) lost(); return }
@@ -412,7 +421,7 @@ requestAnimationFrame(tick);
 async function begin(n){                         // leave the menu, show the launch pad
   if(state!=='menu') return; state='wait';
   for(;;) try{ await ready(); break }catch(e){ await wait(1000) }
-  stage.dataset.n=n; for(const p of players) p.el.remove(); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el)); const widest=Math.max(...players.map(p=>+p.badge.style.getPropertyValue('--W'))); for(const p of players) p.badge.style.setProperty('--M',widest);
+  stage.dataset.n=n; for(const p of players) wipe(p.el); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el)); const widest=Math.max(...players.map(p=>+p.badge.style.getPropertyValue('--W'))); for(const p of players) p.badge.style.setProperty('--M',widest);
   title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; document.activeElement.blur();
   await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
   if(n===1){ state='ready'; return }             // one player: the first press starts the clock
