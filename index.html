@@ -160,12 +160,13 @@ async function clip(k){
   }
 }
 async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?'?'+n:''); await i.decode(); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
-const rocket=new Image(), fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image();
+const SKIN={}; for(const i of [1,2,3,4]) SKIN['rocket'+i]=new Image(), SKIN['paint'+i]=new Image();      // rockets: 1P pink, 2P blue, 3P green, 4P purple; paint = only the coloured parts, laid over the clips
+const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image();
 async function load(){
   failed=false; note('載入中 0%');
   try{
     const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
-    await Promise.all([worker(),worker(),worker(),...Object.entries({rocket,flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);
+    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);
     $('note').hidden=true; allIn();
   }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
@@ -191,12 +192,15 @@ const TRACK=[4976,4964,4952,4940,4927,4915,4902,4889,4876,4863,4850,4837,4823,48
 function where(p){ if(p>=TO) return Math.round(TRACK[TO-FROM]-GLIDE*(p-TO)); const i=Math.max(0,p-FROM), a=Math.floor(i); return Math.round(TRACK[a]+(TRACK[a+1]-TRACK[a])*(i-a)) }
 const piece=y=>y<-TILE?'sky0':y<0?'sky1':'t'+y/TILE, under=(v,f)=>{ for(let y=Math.floor(v/TILE)*TILE;y<v+TILE;y+=TILE) f(piece(y),y) };
 const FW=234, FH=379, SWAP=126/25, mix=(a,b,u)=>a+(b-a)*u, one=x=>Math.max(0,Math.min(1,x));
+const DROP_AT=131, DROP=[1,1,1,2,2,3,4,5,7,9,11,13,16,19,22,26,29,33,36,40,43,46,50,53,56,59,62,65,67,70,72,75,77,79,81,83,84,86,87,89,90,91,92,92,93,93,94];      // how far the rocket comes down on Mars, frame by frame
+const DUST_AT=154, DUST=[410,405,401,396,393,390,388,385,384,382,380,379,376,376,374,373,371,369,367,366,366,365,364,363,363,363,363,363,363,363,363,363,363,363,363,364,364,364,364,364,365,365,365,366,366,367,367,368,368,369,369,370,371,372,372,373,374,374,375,376,376,377,378,379,379,380,381,382,382,383,384,385,385,385,386,386,387,387,389,390,390,391,391,392,393,393,394,394,394,395,395,396,399,402,402,402,404];      // rows of the rocket still above the landing dust
+const coming=document.createElement('canvas');
 class Player{
   constructor(i,n){
     this.i=i; this.scene=''; for(const k of ['launch','mars','base']) this['v_'+k]=n===4?FOUR[k][i]:V[k]; this.clip=this.v_launch; this.now=null; const el=this.el=document.createElement('div'); el.className='panel';
-    el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><div class="info"><canvas class="tag"></canvas><canvas class="km" height="42" role="img" aria-label="飛行公里數"></canvas><img src="media/w_lead.png" alt="領先"></div><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="300" height="168"></canvas><button class="btn push off" data-label="go">加速</button>';
+    el.innerHTML='<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><div class="info"><canvas class="tag"></canvas><canvas class="km" height="42" role="img" aria-label="飛行公里數"></canvas><img src="media/w_lead.png" alt="領先"></div><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="380" height="168"></canvas><button class="btn push off" data-label="go">加速</button>';
     for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k); this.badge=el.querySelector('.info');
-    this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.reset();
+    this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.rocket=SKIN['rocket'+(i+1)]; this.paint=SKIN['paint'+(i+1)]; this.reset();
     if(n===4) letters(this.tag,(i+1)+'P',34,true,keyName(keys[i]));
     this.push.addEventListener('pointerdown',e=>{ if(e.button===0) press(this) });
     for(const t of ['pointerup','pointercancel','pointerleave']) this.push.addEventListener(t,()=>this.up());
@@ -208,8 +212,8 @@ class Player{
   up(){ clearTimeout(this.t); this.t=setTimeout(()=>this.push.classList.remove('down'),60) }      // stays in long enough to be seen
   tap(){ this.taps++; this.boost=Math.min(this.boost+FEEL.tap, FEEL.fast-FEEL.slow+.3) }        // the score is the number of taps; kilometres = taps x FEEL.km
   say(x){                                          // the big word in the sky: countdown number or a picture
-    const g=this.word.getContext('2d'); g.clearRect(0,0,300,168); this.word.removeAttribute('aria-label'); if(!x) return;
-    if(x instanceof Image) g.drawImage(x,Math.round(150-x.width/2),4); else { const [a,w]=cells(String(x),18); inked(g,a.map(([i,j])=>[Math.round(150-w/2)+i,14+j,18])) }
+    const g=this.word.getContext('2d'); g.clearRect(0,0,380,168); this.word.removeAttribute('aria-label'); if(!x) return;
+    if(x instanceof Image) g.drawImage(x,Math.round(190-x.width/2),4); else { const [a,w]=cells(String(x),18); inked(g,a.map(([i,j])=>[Math.round(190-w/2)+i,14+j,18])) }
   }
   drawKm(n){                                       // thousands big, the fast last three digits small
     n=Math.floor(n); if(n===this.shownKm) return; this.shownKm=n;
@@ -241,10 +245,23 @@ class Player{
     if(!this.flying){
       const r=Math.round(this.rate*20)/20; if(v.playbackRate!==r) v.playbackRate=v.defaultPlaybackRate=r;
       const f=v.currentTime*25; if(f>150) this.need(where(SWITCH),want);
-      if(this.scene==='fly'&&f>=SWITCH){ this.flying=true; this.pos=f; v.pause() } else if(this.scene==='fly'&&v.readyState>=2) this.pen.drawImage(v,0,0,534,949);
+      if(this.scene==='fly'&&f>=SWITCH){ this.flying=true; this.pos=f; v.pause() } else if(this.scene==='fly'&&v.readyState>=2) { this.pen.drawImage(v,0,0,534,949); this.tint(0) }
     }
-    if(this.flying&&this.scene==='fly'){ this.pos+=dt*25*this.rate; const y=where(this.pos); this.need(y,want); under(y,(k,j)=>{ if(T[k].readyState>=2) this.pen.drawImage(T[k],0,j-y,534,TILE) }); this.lift+=(this.ahead()-this.lift)*(1-Math.exp(-dt/.3)); this.pen.drawImage(rocket,189,360-Math.round(this.lift)) }
+    if(this.flying&&this.scene==='fly'){ this.pos+=dt*25*this.rate; const y=where(this.pos); this.need(y,want); under(y,(k,j)=>{ if(T[k].readyState>=2) this.pen.drawImage(T[k],0,j-y,534,TILE) }); this.lift+=(this.ahead()-this.lift)*(1-Math.exp(-dt/.3)); this.pen.drawImage(this.rocket,189,360-Math.round(this.lift)) }
     this.drawFlame(dt);
+  }
+  tint(down,rows=428){ this.pen.drawImage(this.paint,0,0,157,rows,189,360+down,157,rows) }
+  picture(){                                       // idle, landing and base clips
+    this.pen.drawImage(this.now,0,0,534,949); if(this.scene==='idle') return this.tint(0); if(this.scene==='base') return this.tint(94);
+    const t=this.at??this.now.currentTime, f=Math.round(t*25), k=f-DROP_AT; this.tint(k<0?0:DROP[Math.min(k,DROP.length-1)],DUST[f-DUST_AT]+4||428);
+    const n=1+Math.floor(t/.4)%5; if(n!==this.dots) this.coming(this.dots=n);
+  }
+  watch(v){ this.at=null; if(!v.requestVideoFrameCallback) return; const f=(_,m)=>{ this.at=m.mediaTime; if(this.now===v) v.requestVideoFrameCallback(f) }; v.requestVideoFrameCallback(f) }      // which frame is really on screen
+  coming(n){                                       // 準備降落火星..... with running dots
+    if(!coming.width0){ letters(coming,'準備降落火星',44); coming.width0=coming.width }
+    const g=this.word.getContext('2d'), x=Math.round((380-coming.width0-60)/2), y=56; g.clearRect(0,0,380,168); g.drawImage(coming,x,y);
+    for(let i=0;i<n;i++){ const a=x+coming.width0+i*12, b=y+coming.height-21; g.fillStyle='#1c183e'; g.fillRect(a-3,b-3,12,14); g.fillStyle='#fff'; g.fillRect(a,b,6,6) }
+    this.word.setAttribute('role','img'); this.word.setAttribute('aria-label','準備降落火星');
   }
   board(){ this.drawKm(this.flown); this.drawSum(); this.km.classList.add('on'); this.sum.classList.add('on') }
   ahead(){                                         // the more players behind, the further ahead the rocket; equal numbers stand level
@@ -258,13 +275,13 @@ function rollTiles(want,now){                    // only the pieces on somebody'
 const shown=v=>new Promise(ok=>{ setTimeout(ok,3000); if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(ok); v.addEventListener('playing',()=>setTimeout(ok,250),{once:true}) });
 async function start(v){ v.currentTime=0; const s=shown(v); v.play().catch(()=>{}); await s }
 async function change(p,k){                      // the old picture stays until the new clip has its first frame
-  const v=k==='idle'?V.idle:p['v_'+(k==='fly'?'launch':k)], old=p.now; p.now=v; if(k!=='idle'||v.paused) await start(v);
+  const v=k==='idle'?V.idle:p['v_'+(k==='fly'?'launch':k)], old=p.now; p.now=v; if(k==='mars') p.watch(v); if(k!=='idle'||v.paused) await start(v);
   p.scene=k; if(old&&old!==v&&!players.some(o=>o.now===old)) old.pause(); if(k!=='fly') p.flame.classList.remove('on');
 }
 let drew=0, drawn=0;
 function tick(now){
   requestAnimationFrame(tick); const dt=Math.min(.1,(now-last)/1000); last=now;
-  if(now-drew>38){ drew=now; for(const p of players) if(p.scene&&p.scene!=='fly'&&p.now.readyState>=2) p.pen.drawImage(p.now,0,0,534,949) }
+  if(now-drew>38){ drew=now; for(const p of players) if(p.scene&&p.scene!=='fly'&&p.now.readyState>=2) p.picture() }
   if(state!=='run') return;
   if(!landing&&(now-began)/1000>=FEEL.round) finish();                               // time is up, wherever the rockets are
   const want=new Set(), km=now-drawn>80; if(km) drawn=now;
@@ -308,7 +325,7 @@ async function finish(){                         // most taps lands first, the o
 async function land(p,rank){                     // everybody goes dark together, Mars fades in one after the other
   p.el.classList.add('dark'); await wait(1300+rank*FEEL.gap*1000);
   const down=new Promise(ok=>p.v_mars.onended=ok); await change(p,'mars'); p.el.classList.remove('dark');
-  await down; await change(p,'base');
+  await down; await change(p,'base'); p.say();
   if(players.length>1&&!rank){ const tie=players.filter(o=>o.taps===p.taps).length>1; p.say(tie?wDraw:wWin); p.word.setAttribute('role','img'); p.word.setAttribute('aria-label',tie?'平手':'勝利') }
 }
 async function menu(){                           // back to choosing the players
