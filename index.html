@@ -300,12 +300,12 @@ function tick(now){
   if(state==='count'||state==='run') for(const p of players) p.fume(dt);
   if(state!=='run') return;
   if(!landing&&(now-began)/1000>=FEEL.round) finish();                               // time is up, wherever the rockets are
-  const want=new Set(), km=now-drawn>80; if(km) drawn=now;
+  const top=Math.max(...players.map(p=>p.taps)), want=new Set(), km=now-drawn>80; if(km) drawn=now;
   for(const p of players){
     p.boost*=Math.exp(-dt/FEEL.fade); p.rate+=(Math.min(FEEL.fast,FEEL.slow+p.boost)-p.rate)*(1-Math.exp(-dt/.15));
     if(p.scene==='fly'||!landing) p.fly(dt,want);
     const goal=p.taps*FEEL.km; p.flown+=(goal-p.flown)*(1-Math.exp(-dt/.3)); if(goal-p.flown<1) p.flown=goal; if(km) p.drawKm(p.flown); p.drawSum();
-    p.badge.classList.toggle('on',p.scene==='fly'&&players.length>1&&p.ahead()===(players.length-1)*FEEL.lead);
+    p.badge.classList.toggle('on',p.scene==='fly'&&players.length>1&&top>0&&p.taps===top);      // everybody with the highest number
   }
   rollTiles(want,now);
 }
