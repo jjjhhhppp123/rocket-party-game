@@ -161,14 +161,15 @@ async function clip(k){
 }
 async function pic(i,src){ for(let n=1;;n++){ try{ i.src=src+(n>1?'?'+n:''); await i.decode(); return }catch(e){ if(n>=4) throw e; await wait(500*n) } } }
 const SKIN={}; for(const i of [1,2,3,4]) SKIN['rocket'+i]=new Image(), SKIN['paint'+i]=new Image();      // rockets: 1P pink, 2P blue, 3P green, 4P purple; paint = only the coloured parts, laid over the clips
-const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image(), poster=new Image(), hold=new Image();
-const HX=128, HY=785, HW=279, HH=94, LIT=18, HOLD=46;      // early ignition: take-off clip from frame LIT to HOLD, then a 32-frame loop of flame and smoke (hold.webp) until the countdown ends
+const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), wDraw=new Image(), poster=new Image(), smoke=new Image(), spark=new Image();
+const HX=65, HY=787, HW=392, HH=136;      // smoke.png: 23 frames of the launch pad smoke, small to large
+const SX=160, SY=779, SW=206, SH=112;      // spark.png: 12 frames of the engines catching fire, then a 20-frame loop
 let painted; const ready=()=>painted??=Promise.all(Object.entries({poster,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14'))).catch(e=>{ painted=null; throw e });      // launch pad and the four rockets, needed before anything else
 async function load(){
   failed=false; note('載入中 0%');
   try{
     const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
-    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14')),pic(hold,'media/hold.webp?v=14'),ready()]);
+    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14')),pic(smoke,'media/smoke.png?v=15'),pic(spark,'media/spark.png?v=15'),ready()]);
     $('note').hidden=true; allIn();
   }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
@@ -208,7 +209,7 @@ class Player{
     for(const t of ['pointerup','pointercancel','pointerleave']) this.push.addEventListener(t,()=>this.up());
     this.push.addEventListener('contextmenu',e=>e.preventDefault());
   }
-  reset(){ this.boost=0; this.rate=FEEL.slow; this.taps=this.flown=this.ft=this.pos=0; this.size=1; this.lift=0; this.flying=this.lit=false; this.shownKm=this.shownSum=null; this.say() }
+  reset(){ this.boost=0; this.rate=FEEL.slow; this.taps=this.flown=this.ft=this.pos=0; this.size=1; this.lift=0; this.flying=false; this.heat=this.smog=this.veil=0; this.shownKm=this.shownSum=null; this.say() }
   button(label,text){ this.push.dataset.label=label; this.push.textContent=text; this.push.classList.remove('off','down') }
   down(){ clearTimeout(this.t); this.push.classList.add('down') }
   up(){ clearTimeout(this.t); this.t=setTimeout(()=>this.push.classList.remove('down'),60) }      // stays in long enough to be seen
@@ -247,24 +248,26 @@ class Player{
     if(!this.flying){
       const r=Math.round(this.rate*20)/20; if(v.playbackRate!==r) v.playbackRate=v.defaultPlaybackRate=r;
       const f=v.currentTime*25; if(f>150) this.need(where(SWITCH),want);
-      if(this.scene==='fly'&&f>=SWITCH){ this.flying=true; this.pos=f; v.pause() } else if(this.scene==='fly'&&v.readyState>=2) { this.pen.drawImage(v,0,0,534,949); this.tint(0) }
+      if(this.scene==='fly'&&f>=SWITCH){ this.flying=true; this.pos=f; v.pause() } else if(this.scene==='fly'&&v.readyState>=2) { this.pen.drawImage(v,0,0,534,949); this.tint(0); this.drawFume() }
     }
     if(this.flying&&this.scene==='fly'){ this.pos+=dt*25*this.rate; const y=where(this.pos); this.need(y,want); under(y,(k,j)=>{ if(T[k].readyState>=2) this.pen.drawImage(T[k],0,j-y,534,TILE) }); this.lift+=(this.ahead()-this.lift)*(1-Math.exp(-dt/.3)); this.pen.drawImage(this.rocket,189,360-Math.round(this.lift)) }
     this.drawFlame(dt);
   }
-  light(){                                         // a key during the countdown: engines on, the rocket waits for the start; it is not counted as a tap
-    if(this.lit) return; this.lit=true; const v=this.now=this.clip; v.playbackRate=v.defaultPlaybackRate=1; v.currentTime=LIT/25; v.play().catch(()=>{}); this.scene='lit';
-    if(!players.some(o=>o.now===V.idle)) V.idle.pause();
+  // countdown: every press is a burst of fire and smoke, the rocket stays put and nothing is counted; it blends into the take-off clip, which starts as always
+  spray(){ this.heat=Math.min(1,this.heat+.36) }
+  fume(dt){
+    const f=this.flying?99:this.scene==='fly'?this.clip.currentTime*25:0; this.veil=one((46-f)/8);
+    this.heat*=Math.exp(-dt/.45); const m=Math.min(1,this.heat*1.6); this.smog+=(m-this.smog)*(1-Math.exp(-dt/(m>this.smog?.22:.9)));
   }
-  burn(){
-    const v=this.now; if(!v.paused&&v.currentTime*25>=HOLD){ v.pause(); v.currentTime=(HOLD+.5)/25; this.held=performance.now(); return }
-    this.pen.drawImage(v,0,0,534,949); this.tint(0);
-    if(v.paused&&this.held){ const n=Math.floor((performance.now()-this.held)/40)%32; this.pen.drawImage(hold,n%4*HW,Math.floor(n/4)*HH,HW,HH,HX,HY,HW,HH) }
+  drawFume(){                                      // smoke first, the flames in front of it
+    const g=this.pen, m=this.smog, a=one((m-.04)/.2)*this.veil, q=this.heat*2.2, T=last/40;
+    if(a>0){ const n=Math.round(m*17+Math.sin(last/170)*m*1.2); g.globalAlpha=a; g.drawImage(smoke,n%5*HW,Math.floor(n/5)*HH,HW,HH,HX,HY,HW,HH) }
+    if(this.veil>0&&q>.12){ const n=q<1?Math.min(11,Math.floor(q*11)+Math.floor(T/2)%2):12+Math.floor(T)%20; g.globalAlpha=this.veil; g.drawImage(spark,n%8*SW,Math.floor(n/8)*SH,SW,SH,SX,SY,SW,SH) }
+    g.globalAlpha=1;
   }
   tint(down,rows=428){ this.pen.drawImage(this.paint,0,0,157,rows,189,360+down,157,rows) }
   picture(){                                       // idle, landing and base clips
-    if(this.scene==='lit') return this.burn();
-    this.pen.drawImage(this.now,0,0,534,949); if(this.scene==='idle') return this.tint(0); if(this.scene==='base') return this.tint(94);
+    this.pen.drawImage(this.now,0,0,534,949); if(this.scene==='idle'){ this.tint(0); return this.drawFume() } if(this.scene==='base') return this.tint(94);
     const t=this.at??this.now.currentTime, f=Math.round(t*25), k=f-DROP_AT; this.tint(k<0?0:DROP[Math.min(k,DROP.length-1)],DUST[f-DUST_AT]+4||428);
     const n=k>DROP.length+5?0:1+Math.floor(t/.4)%5; if(n!==this.dots) this.coming(this.dots=n);      // 0 = touched down
   }
@@ -294,6 +297,7 @@ let drew=0, drawn=0;
 function tick(now){
   requestAnimationFrame(tick); const dt=Math.min(.1,(now-last)/1000); last=now;
   if(now-drew>38){ drew=now; for(const p of players) if(p.scene&&p.scene!=='fly'&&p.now.readyState>=2) p.picture() }
+  if(state==='count'||state==='run') for(const p of players) p.fume(dt);
   if(state!=='run') return;
   if(!landing&&(now-began)/1000>=FEEL.round) finish();                               // time is up, wherever the rockets are
   const want=new Set(), km=now-drawn>80; if(km) drawn=now;
@@ -321,13 +325,13 @@ async function begin(n){                         // leave the menu, show the lau
 function go(){
   state='run'; landing=false; began=performance.now();
   for(const p of players) p.board();
-  for(const p of players) if(p.lit){ p.scene='fly'; p.clip.play().catch(()=>{}) } else change(p,'fly');      // engines already on: lift off at once
+  for(const p of players) change(p,'fly');
 }
 function press(p){
   p.down();
   if(state==='ready'){ p.boost=.5; p.rate=1; p.tap(); go() }
-  else if(state==='count') p.light();
-  else if(state==='run'&&!landing) p.tap();
+  else if(state==='count') p.spray();
+  else if(state==='run'&&!landing){ p.tap(); if(p.veil>0&&p.heat>.05) p.spray() }      // already burning: keep burning until the take-off clip has its own fire
   else if(state==='done'&&players.length===1&&!p.push.classList.contains('off')) menu();
 }
 async function finish(){                         // most taps lands first, the others follow in order; the same number lands together
