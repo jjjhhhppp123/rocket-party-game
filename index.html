@@ -115,6 +115,7 @@ const FEEL={
   slow:.5,       // 停手時的速度（1 = 原本動畫的速度）
   fast:2.2,      // 最快的速度
   tap:.18,        // 每點一下增加多少速度
+  volume:.6,     // 音效大小（0 = 沒有聲音，1 = 最大）
   fade:1.0,      // 停手後幾秒慢下來（越大滑行越久）
   lead:55,       // 4P：每領先一個名次，火箭往前（往上）多少格
   gap:.8,         // 4P 降落：每個名次相隔幾秒（點最多的先降落）
@@ -198,6 +199,40 @@ function letters(c,text,size,rim=true,box=''){   // any text as hard-edged pixel
   c.setAttribute('role','img'); c.setAttribute('aria-label',text+(box?' '+box:''));
 }
 
+/* ---- sound: everything is made here, no sound files ---- */
+let ac, out, hiss;
+function wake(){                                 // browsers allow sound only after the first click or key
+  try{
+    if(!ac){
+      ac=new (window.AudioContext||window.webkitAudioContext)(); out=ac.createGain(); out.gain.value=FEEL.volume; const c=ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination);
+      hiss=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate); const d=hiss.getChannelData(0); let h=0; for(let i=0;i<d.length;i++){ if(i%6===0) h=Math.random()*2-1; d[i]=h }      // coarse noise, like an old game console
+    }
+    if(ac.state==='suspended') ac.resume().catch(()=>{});
+  }catch(e){ ac=null }
+}
+for(const t of ['pointerdown','keydown']) addEventListener(t,wake,{capture:true,passive:true});
+function tone(f,at,len,vol,type='square',to=f){  // one note, sliding to another pitch if asked
+  const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+at; o.type=type; o.frequency.setValueAtTime(f,t); if(to!==f) o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(vol,t); g.gain.setValueAtTime(vol,t+len*.6); g.gain.linearRampToValueAtTime(0,t+len); o.connect(g); g.connect(out); o.start(t); o.stop(t+len+.02);
+}
+function puff(at,len,vol,cut,to){                // noise through a filter: fire and smoke
+  const n=ac.createBufferSource(), q=ac.createBiquadFilter(), g=ac.createGain(), t=ac.currentTime+at; n.buffer=hiss; n.loop=true; q.type='lowpass'; q.frequency.setValueAtTime(cut,t); q.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+Math.min(.03,len/4)); g.gain.linearRampToValueAtTime(0,t+len); n.connect(q); q.connect(g); g.connect(out); n.start(t,Math.random()); n.stop(t+len+.02);
+}
+const PITCH=[523,659,784,988];                   // each player has an own note
+const SOUND={
+  click(){ tone(880,0,.05,.12); tone(1320,.05,.06,.12) },
+  count(){ tone(440,0,.16,.22) },
+  go(){ tone(880,0,.45,.24); puff(0,1.6,.5,500,2400) },
+  tap(i){ tone(PITCH[i],0,.045,.09,'square',PITCH[i]*1.25) },
+  spray(){ puff(0,.28,.3,1800,400) },
+  dark(){ tone(660,0,.7,.14,'triangle',165) },
+  descend(){ puff(0,6.2,.16,900,260) },
+  touch(){ tone(130,0,.3,.3,'triangle',50); puff(0,.7,.34,900,150) },
+  win(){ [523,659,784,1047,784,1047].forEach((f,i)=>tone(f,[0,.12,.24,.36,.54,.66][i],i===5?.6:.13,.2)); [262,330,392].forEach(f=>tone(f,.66,.6,.12,'triangle')) },
+};
+function play(k,i){ if(ac&&ac.state==='running'&&!document.hidden) try{ SOUND[k](i) }catch(e){} }
+
 /* ---- players ---- */
 const TRACK=[4976,4964,4952,4940,4927,4915,4902,4889,4876,4863,4850,4837,4823,4810,4796,4782,4768,4754,4740,4726,4712,4698,4683,4669,4654,4639,4625,4610,4595,4580,4565,4549,4534,4519,4503,4487,4472,4456,4440,4424,4408,4391,4375,4359,4342,4326,4309,4292,4275,4258,4241,4224,4207,4190,4174,4157,4141,4125,4108,4092,4077,4061,4045,4030,4014,3999,3984,3969,3954,3939,3924,3910,3895,3881,3866,3852,3838,3825,3811,3797,3784,3770,3757,3744,3731,3718,3705,3692,3679,3666,3653,3640,3627,3614,3601,3588,3575,3562,3549,3536,3523,3510,3497,3484,3471,3458,3445,3432,3419,3406,3393,3380,3367,3354,3341,3328,3315,3302,3289,3276,3263,3250,3237,3224,3211,3198,3185,3172,3159,3146,3133,3120,3107,3094,3081,3068,3055,3042,3029,3016,3003,2990,2977,2964,2951,2938,2925,2912,2899,2886,2873,2860,2847,2834,2821,2808,2795,2782,2769,2756,2743,2730,2717,2704,2691,2678,2665,2652,2639,2626,2613,2600,2587,2574,2561,2548,2535,2522,2509,2496,2483,2470,2457,2444,2431,2418,2405,2392,2379,2366,2353,2340,2327,2314,2301,2288,2275,2262,2249,2236,2223,2210,2197,2184,2172,2159,2146,2134,2121,2109,2097,2084,2072,2060,2048,2036,2024,2012,2001,1989,1978,1966,1955,1944,1933,1922,1911,1901,1890,1879,1869,1859,1848,1838,1828,1818,1809,1799,1789,1780,1770,1761,1752,1743,1734,1725,1716,1707,1698,1690,1681,1673,1664,1656,1648,1640,1632,1624,1616,1608,1600,1593,1585,1577,1570,1562,1555,1548,1540,1533,1526,1519,1512,1505,1498,1491,1484,1477,1470,1464,1457,1450,1443,1437,1430,1424,1417,1411,1404,1398,1391,1385,1379,1372,1366,1359,1353,1347,1341,1334,1328,1322,1316,1309,1303,1297,1291,1284,1278,1272,1266,1259,1253,1247,1241,1234,1228,1222,1216,1209,1203,1197,1191,1184,1178,1172,1166,1159,1153,1147,1141,1134,1128,1122,1116,1109,1103,1097,1091,1085,1078,1072,1066,1060,1053,1047,1041,1035,1028,1022,1016,1010,1003,997,991,985,978,972,966,960,953,947,941,935,928,922,916,910,903,897,891,885,878,872,866,860,854,847,841,835,829,822,816,810,804,797,791,785,779,772,766,760,754,747,741,735,729,722,716,710,704,697,691,685,679,672,666,660,654,647,641,635,629,622,616,610,604,598,591,585,579,573,566,560,554,548,541,535,529,523,516,510,504,498,491,485,479,473,466,460,454,448,441,435,429,423,416,410,404,398,391,385,379,373,367,360,354,348,342,335,329,323,317,310,304,298,292,285,279,273,267,260,254,248,242,235,229,223,217,210,204,198,192,185,179,173,167,160,154,148,142,136,129,123,117,111,104,98,92,86,79,73,67,61,54,48,42,36,29,23,17,11,4,-2,-8,-14,-21,-27,-33,-39,-46,-52,-58,-64,-71,-77,-83,-89,-95,-102,-108,-114,-120,-127,-133,-139,-145,-152,-158,-164,-170,-177,-183,-189,-195,-202,-208,-214,-220,-227,-233,-239,-245,-252,-258,-264,-270,-277,-283,-289,-295,-302,-308,-314,-320,-327,-333,-339,-345,-351,-358,-364,-370,-376,-383,-389,-395,-401,-408,-414,-420,-426,-433,-439,-445,-451,-458,-464,-470,-476,-483,-489,-495,-501,-508,-514,-520,-526,-533,-539,-545,-551,-558,-564,-570,-576,-582,-589,-595,-601,-607,-614,-620,-626,-632,-639,-645,-651,-657,-664,-670,-676,-682,-689,-695,-701,-707,-714,-720,-726,-732,-739,-745,-751,-757,-764,-770,-776,-782,-789,-795,-801,-807,-813,-820,-826,-832,-838,-845,-851,-857,-863,-870,-876,-882,-888,-895,-901,-907,-913,-920,-926,-932,-938,-945,-951,-957,-963,-970,-976,-982,-988,-995,-1001,-1007,-1013,-1020,-1026,-1032,-1038,-1044,-1051,-1057,-1063,-1069,-1076,-1082,-1088,-1094,-1101,-1107,-1113,-1119,-1126,-1132,-1138,-1144,-1151,-1157,-1163,-1169,-1176,-1182,-1188,-1194,-1201,-1207,-1213,-1219,-1226,-1232,-1238,-1244,-1251,-1257,-1263,-1269,-1276,-1282,-1288,-1294,-1300,-1307,-1313,-1319,-1325,-1332,-1338,-1344,-1350,-1357,-1363,-1369,-1375,-1382,-1388,-1394,-1400,-1407,-1413,-1419,-1425,-1432,-1438,-1444,-1450,-1457,-1463,-1469,-1475,-1482,-1488,-1494,-1500,-1507,-1513,-1519,-1525,-1531,-1538,-1544,-1550,-1556,-1563,-1569,-1575,-1581,-1588,-1594,-1600,-1606], FROM=190, TO=960, GLIDE=949/152, SWITCH=200, TILE=949;     // TRACK = scroll position for every step of the flight
 function where(p){ if(p>=TO) return Math.round(TRACK[TO-FROM]-GLIDE*(p-TO)); const i=Math.max(0,p-FROM), a=Math.floor(i); return Math.round(TRACK[a]+(TRACK[a+1]-TRACK[a])*(i-a)) }
@@ -221,7 +256,7 @@ class Player{
   button(label,text){ this.push.dataset.label=label; this.push.textContent=text; this.push.classList.remove('off','down') }
   down(){ clearTimeout(this.t); this.push.classList.add('down') }
   up(){ clearTimeout(this.t); this.t=setTimeout(()=>this.push.classList.remove('down'),60) }      // stays in long enough to be seen
-  tap(){ this.taps++; this.boost=Math.min(this.boost+FEEL.tap, FEEL.fast-FEEL.slow+.3) }        // the score is the number of taps; kilometres = taps x FEEL.km
+  tap(){ this.taps++; play('tap',this.i); this.boost=Math.min(this.boost+FEEL.tap, FEEL.fast-FEEL.slow+.3) }        // the score is the number of taps; kilometres = taps x FEEL.km
   say(x){                                          // the big word in the sky: countdown number or a picture
     const g=this.word.getContext('2d'); g.clearRect(0,0,380,168); this.word.removeAttribute('aria-label'); if(!x) return;
     if(x instanceof Image) g.drawImage(x,Math.round(190-x.width/2),4); else { const [a,w]=cells(String(x),18); inked(g,a.map(([i,j])=>[Math.round(190-w/2)+i,14+j,18])) }
@@ -262,7 +297,7 @@ class Player{
     this.drawFlame(dt);
   }
   // countdown: every press is a burst of fire and smoke, the rocket stays put and nothing is counted; it blends into the take-off clip, which starts as always
-  spray(){ this.heat=Math.min(1,this.heat+.36) }
+  spray(){ if(state==='count') play('spray'); this.heat=Math.min(1,this.heat+.36) }
   fume(dt){
     const f=this.flying?99:this.scene==='fly'?this.clip.currentTime*25:0; this.veil=one((46-f)/8);
     this.heat*=Math.exp(-dt/.45); const m=Math.min(1,this.heat*1.6); this.smog+=(m-this.smog)*(1-Math.exp(-dt/(m>this.smog?.22:.9)));
@@ -277,7 +312,7 @@ class Player{
   picture(){                                       // idle, landing and base clips
     this.pen.drawImage(this.now,0,0,534,949); if(this.scene==='idle'){ this.tint(0); return this.drawFume() } if(this.scene==='base') return this.tint(94);
     const t=this.at??this.now.currentTime, f=Math.round(t*25), k=f-DROP_AT; this.tint(k<0?0:DROP[Math.min(k,DROP.length-1)],DUST[f-DUST_AT]+4||428);
-    const n=k>DROP.length+5?0:1+Math.floor(t/.4)%5; if(n!==this.dots) this.coming(this.dots=n);      // 0 = touched down
+    const n=k>DROP.length+5?0:1+Math.floor(t/.4)%5; if(n!==this.dots){ if(!n&&this.dots) play('touch'); this.coming(this.dots=n) }      // 0 = touched down
   }
   watch(v){ this.at=null; if(!v.requestVideoFrameCallback) return; const f=(_,m)=>{ this.at=m.mediaTime; if(this.now===v) v.requestVideoFrameCallback(f) }; v.requestVideoFrameCallback(f) }      // which frame is really on screen
   coming(n){                                       // 準備降落火星..... with running dots, then 降落成功
@@ -327,11 +362,11 @@ async function begin(n){                         // leave the menu, show the lau
   title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; document.activeElement.blur();
   await loaded; if(n===4) await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
   if(n===1){ state='ready'; return }             // one player: the first press starts the clock
-  state='count'; await wait(700); for(const k of [3,2,1]){ for(const p of players) p.say(k); await wait(900) }
+  state='count'; await wait(700); for(const k of [3,2,1]){ for(const p of players) p.say(k); play('count'); await wait(900) }
   for(const p of players) p.say(); go();
 }
 function go(){
-  state='run'; landing=false; began=performance.now();
+  play('go'); state='run'; landing=false; began=performance.now();
   for(const p of players) p.board();
   for(const p of players) change(p,'fly');
 }
@@ -343,7 +378,7 @@ function press(p){
   else if(state==='done'&&players.length===1&&!p.push.classList.contains('off')) menu();
 }
 async function finish(){                         // most taps lands first, the others follow in order; the same number lands together
-  landing=true; for(const p of players) p.push.classList.add('off');
+  landing=true; play('dark'); for(const p of players) p.push.classList.add('off');
   const top=Math.max(...players.map(p=>p.taps)), first=players.filter(p=>p.taps===top);
   if(first.length>1) first[Math.floor(Math.random()*first.length)].taps++;      // no draws: one of the leaders, at random, gets one more
   const ranks=[...new Set(players.map(p=>p.taps))].sort((a,b)=>b-a);
@@ -352,9 +387,9 @@ async function finish(){                         // most taps lands first, the o
 }
 async function land(p,rank){                     // everybody goes dark together, Mars fades in one after the other
   p.el.classList.add('dark'); await wait(1300+rank*FEEL.gap*1000);
-  const down=new Promise(ok=>p.v_mars.onended=ok); await change(p,'mars'); p.el.classList.remove('dark');
+  const down=new Promise(ok=>p.v_mars.onended=ok); await change(p,'mars'); p.el.classList.remove('dark'); if(!rank) play('descend');
   await down; await change(p,'base'); p.coming(0);
-  if(players.length>1&&!rank){ p.say(wWin); p.word.setAttribute('role','img'); p.word.setAttribute('aria-label','勝利') }
+  if(players.length>1&&!rank){ p.say(wWin); play('win'); p.word.setAttribute('role','img'); p.word.setAttribute('aria-label','勝利') }
 }
 async function menu(){                           // back to choosing the players
   if(state!=='done') return; state='leave'; $('again').hidden=true; for(const p of players) p.push.classList.add('off');
@@ -381,6 +416,7 @@ function setKey(c){
   try{ localStorage.setItem('keys4p',JSON.stringify(keys)) }catch(e){} slots[i].blur(); ask(keys.indexOf(''));      // on to the next player without a key
 }
 letters($('ask'),'選擇遊玩人數',38); ask(-1);
+title.addEventListener('click',e=>{ if(e.target.closest('button')) play('click') }); $('again').addEventListener('click',()=>play('click'));
 $('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>step('help');
 /* 4P 教學：每一行是一個步驟，「|」是螢幕窄的時候可以換行的地方 */
 const HELP=[touch?'每人一個畫面，|按自己的「加速」':'每人選一個按鍵，|當自己的加速鍵','倒數 3、2、1 時，|可以先按著玩噴火，|不算次數','倒數結束就一直按，|'+FEEL.round+' 秒內按越多下越好','次數最高會標示「領先」，|火箭也飛在最前面','時間到降落火星，|按最多下的人勝利','第一名同分時，|隨機一人加 1 下'];
@@ -394,8 +430,8 @@ const who=c=>players.length===1?(c==='Space'||c==='Enter'?players[0]:null):playe
 addEventListener('keydown',e=>{
   if(state==='menu'){
     if(asking>=0){ e.preventDefault(); if(!e.repeat) setKey(e.code) }
-    else if(title.dataset.step==='play'&&(e.code==='Space'||e.code==='Enter')){ e.preventDefault(); if(!e.repeat) step('pick') }
-    else if(title.dataset.step==='help'&&(e.code==='Space'||e.code==='Enter')&&!e.target.closest('button')){ e.preventDefault(); if(!e.repeat) next() }
+    else if(title.dataset.step==='play'&&(e.code==='Space'||e.code==='Enter')){ e.preventDefault(); if(!e.repeat){ play('click'); step('pick') } }
+    else if(title.dataset.step==='help'&&(e.code==='Space'||e.code==='Enter')&&!e.target.closest('button')){ e.preventDefault(); if(!e.repeat){ play('click'); next() } }
     return }
   if(e.ctrlKey||e.altKey||e.metaKey) return;
   const p=who(e.code); if(!p||(state==='done'&&players.length>1)) return; e.preventDefault(); if(!e.repeat) press(p) });
