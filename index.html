@@ -13,7 +13,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 #clips{position:absolute;left:50%;top:0;width:calc(100dvh*534/949);height:100%;translate:-50% 0;visibility:hidden;pointer-events:none}
 #clips video{position:absolute;inset:0;width:100%;height:100%}
 /* one window per player; --u = one drawing pixel */
-.panel{position:relative;width:var(--w);height:var(--h);overflow:hidden;background:#000 url(media/poster.png) center/cover;container-type:size;--u:min(calc(100cqh/949),calc(100cqw/400))}
+.panel{position:relative;width:var(--w);height:var(--h);overflow:hidden;background:#000 url(media/poster.png?v=13) center/cover;container-type:size;--u:min(calc(100cqh/949),calc(100cqw/400))}
 .panel canvas{position:absolute;left:50%;translate:-50% 0;image-rendering:pixelated;pointer-events:none}
 .panel .view{inset:0;translate:none;width:100%;height:100%;object-fit:cover}
 .panel .flame{top:calc(611/949*100cqh);width:calc(374/949*100cqh);height:calc(338/949*100cqh);opacity:0}
@@ -166,7 +166,7 @@ async function load(){
   failed=false; note('載入中 0%');
   try{
     const todo=Object.keys(BYTES).sort((a,b)=>BYTES[b]-BYTES[a]), worker=async()=>{ while(todo.length) await clip(todo.shift()) };      // three clips at a time
-    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png'))]);
+    await Promise.all([worker(),worker(),worker(),...Object.entries({flame:fire,flame_cap:cap,w_tap:wTap,w_times:wTimes,w_win:wWin,w_draw:wDraw,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=13'))]);
     $('note').hidden=true; allIn();
   }catch(e){ console.error(e); failed=true; note('載入失敗，點這裡重試') }
 }
