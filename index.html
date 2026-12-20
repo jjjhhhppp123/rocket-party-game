@@ -20,7 +20,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in-out}
 #stage .panel.dark .black{opacity:1}
 /* one line: player, key, kilometres, 領先; the big tap count under it */
-.info{--v:min(var(--u),calc(100cqw/(var(--W) + 92)));position:absolute;left:max(calc(86*var(--v)),calc(50% - var(--W)/2*var(--v)));top:calc(10*var(--u));height:calc(46*var(--u));display:flex;align-items:center;gap:calc(5*var(--v));pointer-events:none}      /* never moves: --W is its full width, 領先 has its own place in front */
+.info{--v:min(var(--u),calc(100cqw/(var(--M) + 92)));position:absolute;left:max(calc(86*var(--v)),calc(50% - var(--W)/2*var(--v)));top:calc(10*var(--u));height:calc(46*var(--u));display:flex;align-items:center;gap:calc(5*var(--v));pointer-events:none}      /* never moves: --W is its full width, 領先 has its own place in front */
 .info canvas.tag,.info canvas.km{position:static;translate:none}
 .info .tag{height:calc(42*var(--v));image-rendering:auto}
 .info .km{height:calc(42*var(--v));opacity:0;transition:opacity .3s}
@@ -36,8 +36,8 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .btn:focus-visible,.key:focus-visible{outline:3px solid #fff;outline-offset:3px}
 [data-label=go]{background-image:url(media/btn_go.png)}
 [data-label=again]{background-image:url(media/btn_again.png)}
-[data-label="1p"]{background-image:url(media/btn_1p.png)}
-[data-label="4p"]{background-image:url(media/btn_4p.png)}
+[data-label=solo]{background-image:url(media/btn_solo.png)}
+[data-label=team]{background-image:url(media/btn_team.png)}
 [data-label=start]{background-image:url(media/btn_start.png)}
 [data-label=help]{background-image:url(media/btn_help.png)}
 [data-label=back]{background-image:url(media/btn_back.png)}
@@ -87,11 +87,16 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
 .card p canvas,.card .no{height:calc(4.9*var(--m))}
 .card .no{background:#ffd75a;width:calc(4.9*var(--m));object-fit:contain;flex:none}
 .slot{display:flex;flex-direction:column;align-items:center;gap:calc(.6*var(--m))}
+.name{width:calc(27*var(--m));height:calc(7.4*var(--m));padding:0 calc(.6*var(--m));border:calc(.5*var(--m)) solid #14121e;border-radius:0;background:var(--c);color:#fff;font:900 max(calc(4*var(--m)),16px)/1 "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;text-align:center;outline:none;user-select:text;-webkit-user-select:text}
+.name::placeholder{color:#fff;opacity:1}
+.name:focus{background:#fff;color:#14121e}
+.name:focus::placeholder{color:#9aa0b2}
 .slot canvas{height:calc(5.4*var(--m))}
 .key{width:calc(13*var(--m));height:calc(11.5*var(--m));padding:0 4%;border:calc(.6*var(--m)) solid #14121e;background:#fff;box-shadow:inset 0 calc(-1.3*var(--m)) #a8aebe;cursor:pointer;display:grid;place-items:center}
 .key canvas{height:calc(7*var(--m));max-width:100%;object-fit:contain;translate:0 calc(-.5*var(--m))}
 .key.wait{background:#ffd75a;box-shadow:inset 0 calc(-1.3*var(--m)) #d89a20}
-@media (max-aspect-ratio:6/5){ .pick{bottom:19dvh} .keys{bottom:17dvh} .menu{--m:min(1dvh,1.45vw)} .help{--m:min(.95dvh,1.6vw)} .cards{flex-direction:column} }
+@media (max-aspect-ratio:6/5){ .pick{bottom:19dvh} .keys{bottom:17dvh} .menu{--m:min(1dvh,1.45vw)} .help{--m:min(.95dvh,1.6vw)} .cards{flex-direction:column} #slots{flex-wrap:wrap;justify-content:center} .name{width:calc(30*var(--m))} }
+#title.touch .key{display:none}
 </style>
 </head>
 <body>
@@ -100,7 +105,7 @@ body{background:#0a0d2c;font-family:"Microsoft JhengHei","PingFang TC","Noto San
   <img id="logo" src="media/title_logo.webp" alt="台南衝衝衝" draggable="false">
   <button id="play">PLAY GAME</button>
 </div>
-<div class="menu pick"><canvas id="ask"></canvas><div class="row"><button class="btn" id="p1" data-label="1p">1P</button><button class="btn" id="p4" data-label="4p">4P</button></div><button class="btn" id="help" data-label="help">教學</button></div>
+<div class="menu pick"><canvas id="ask"></canvas><div class="row"><button class="btn" id="p1" data-label="solo">單人遊玩</button><button class="btn" id="p4" data-label="team">四人遊玩</button></div><button class="btn" id="help" data-label="help">教學</button></div>
 <div class="menu help"><canvas id="how"></canvas><div class="cards" id="cards"></div><div class="row"><button class="btn" id="hback" data-label="back">返回</button></div></div>
 <div class="menu keys"><div class="row" id="slots"></div><canvas class="hint" id="hint"></canvas><div class="row"><button class="btn" id="back" data-label="back">返回</button><button class="btn" id="start" data-label="start">開始</button></div></div>
 </section>
@@ -119,8 +124,8 @@ const FEEL={
   tap:.18,        // 每點一下增加多少速度
   volume:.6,     // 音效大小（0 = 沒有聲音，1 = 最大）
   fade:1.0,      // 停手後幾秒慢下來（越大滑行越久）
-  lead:55,       // 4P：每領先一個名次，火箭往前（往上）多少格
-  gap:.8,         // 4P 降落：每個名次相隔幾秒（點最多的先降落）
+  lead:55,       // 四人：每領先一個名次，火箭往前（往上）多少格
+  gap:.8,         // 四人降落：每個名次相隔幾秒（點最多的先降落）
   small:[.34,.8],   // 停手時的火焰 [長度, 寬度]（1 = 原本大小）
   big:[1.5,1.75],   // 最快時的火焰 [長度, 寬度]
 };
@@ -137,7 +142,7 @@ let copies; const fourReady=()=>copies??=Promise.all(Object.values(FOUR).flatMap
 let state='menu', players=[], landing=false, began=0, last=0;   // state: menu, wait, ready, count, run, done
 
 /* ---- loading ---- */
-for(const n of ['go','again','1p','4p','start','back','help']) new Image().src='media/btn_'+n+'.png';
+for(const n of ['go','again','solo','team','start','back','help']) new Image().src='media/btn_'+n+'.png';
 // every clip is downloaded in full first; a broken download is tried again, and the last tries stream straight from the address
 const BYTES={ launch: 3405422, launch4: 2358819, sky0: 373757, sky1: 379292, t0: 5392372, t1: 2289038, t2: 518024, t3: 270377, t4: 468700, t5: 374584, t6: 669431, idle: 916868, mars: 2685754, base: 895046, mars4: 2423169, base4: 629824}, got={}; let failed=false, allIn; const loaded=new Promise(r=>allIn=r);
 function note(t){ $('note').textContent=t }
@@ -249,7 +254,7 @@ class Player{
     el.innerHTML=`<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><div class="info"><img src="media/w_lead.png" alt="領先"><canvas class="tag"></canvas><canvas class="km" width="${KM_W}" height="42" role="img" aria-label="飛行公里數"></canvas></div><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="380" height="168"></canvas><button class="btn push off" data-label="go">加速</button>`;
     for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k); this.badge=el.querySelector('.info');
     this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.rocket=SKIN['rocket'+(i+1)]; this.paint=SKIN['paint'+(i+1)]; this.pen.drawImage(poster,0,0,534,949); this.tint(0); this.reset();      // in its own colour from the very first picture
-    if(n===4) letters(this.tag,(i+1)+'P',34,true,keyName(keys[i])); this.badge.style.setProperty('--W',KM_W+(n===4?Math.round(this.tag.width/this.tag.height*42)+5:0));
+    if(n===4) letters(this.tag,teamName(i),34,true,touch?'':keyName(keys[i])); this.badge.style.setProperty('--W',KM_W+(n===4?Math.round(this.tag.width/this.tag.height*42)+5:0));
     this.push.addEventListener('pointerdown',e=>{ if(e.button===0) press(this) });
     for(const t of ['pointerup','pointercancel','pointerleave']) this.push.addEventListener(t,()=>this.up());
     this.push.addEventListener('contextmenu',e=>e.preventDefault());
@@ -360,7 +365,7 @@ requestAnimationFrame(tick);
 async function begin(n){                         // leave the menu, show the launch pad
   if(state!=='menu') return; state='wait';
   for(;;) try{ await ready(); break }catch(e){ await wait(1000) }
-  stage.dataset.n=n; for(const p of players) p.el.remove(); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el));
+  stage.dataset.n=n; for(const p of players) p.el.remove(); players=Array.from({length:n},(_,i)=>new Player(i,n)); $('clips').after(...players.map(p=>p.el)); const widest=Math.max(...players.map(p=>+p.badge.style.getPropertyValue('--W'))); for(const p of players) p.badge.style.setProperty('--M',widest);
   title.classList.add('dim'); await wait(550); title.classList.add('out'); await wait(500); title.hidden=true; document.activeElement.blur();
   await loaded; if(n===4) await fourReady(); await Promise.all(players.map(p=>change(p,'idle'))); for(const p of players){ p.button('go','加速'); if(n===4) p.board() }
   if(n===1){ state='ready'; return }             // one player: the first press starts the clock
@@ -405,30 +410,41 @@ let keys=['','','',''], asking=-1; try{ const k=JSON.parse(localStorage.getItem(
 const NAMES={Space:'空白',Enter:'Enter',Backspace:'←刪',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',BracketLeft:'[',BracketRight:']',Minus:'-',Equal:'=',Backquote:'`',NumpadEnter:'數Ent',NumpadAdd:'數+',NumpadSubtract:'數-',NumpadMultiply:'數*',NumpadDivide:'數/',NumpadDecimal:'數.'};
 const keyName=c=>NAMES[c]||(/^(Key|Digit)(.)$/.exec(c)||[])[2]||(/^Numpad(\d)$/.test(c)?'數'+c.slice(6):''), step=s=>{ title.dataset.step=s; if(s==='help') drawKeys(); ask(s==='keys'&&!touch?keys.indexOf(''):-1) };
 const touch=matchMedia('(hover:none) and (pointer:coarse)').matches;      // phones have no keyboard: the buttons on screen are enough
-const slots=[0,1,2,3].map(i=>{ const d=document.createElement('div'); d.className='slot'; d.innerHTML='<canvas></canvas><button class="key"><canvas></canvas></button>'; $('slots').append(d); letters(d.firstChild,(i+1)+'P',30); d.lastChild.onclick=()=>ask(asking===i?-1:i); return d.lastChild });
+let names=['','','','']; try{ const k=JSON.parse(localStorage.getItem('names4p')); if(Array.isArray(k)&&k.length===4) names=k.map(x=>typeof x==='string'?cut(x):'') }catch(e){}
+function cut(x){ return [...x.trim()].slice(0,6).join('') }                    // six characters fit on the screen
+const teamName=i=>names[i]||'隊伍'+(i+1), TEAM=['#e23c46','#2474e4','#1a9c56','#7a46d6'];
+title.classList.toggle('touch',touch);
+const slots=[0,1,2,3].map(i=>{
+  const d=document.createElement('div'), n=document.createElement('input'), b=document.createElement('button'); d.className='slot'; n.className='name'; n.style.setProperty('--c',TEAM[i]); n.placeholder='隊伍'+(i+1); n.value=names[i]; n.maxLength=6; n.autocomplete='off'; n.spellcheck=false; n.setAttribute('aria-label','隊伍'+(i+1)+' 名稱');
+  n.onfocus=()=>{ ask(-1); hint('輸入隊名，最多 6 個字') };
+  n.onblur=()=>{ names[i]=n.value=cut(n.value); try{ localStorage.setItem('names4p',JSON.stringify(names)) }catch(e){} if(title.dataset.step==='keys') ask(touch?-1:keys.indexOf('')) };
+  n.onkeydown=e=>{ if((e.key==='Enter'||e.key==='Escape')&&!e.isComposing) n.blur(); e.stopPropagation() };      // typing a name never sets a key
+  b.className='key'; b.append(document.createElement('canvas')); b.onclick=()=>ask(asking===i&&keys[i]?-1:i); d.append(n,b); $('slots').append(d); return b });
 const hint=t=>letters($('hint'),t,38);
 function ask(i){                                 // waiting for a new key for player i
-  asking=i; slots.forEach((b,j)=>{ b.classList.toggle('wait',j===i); letters(b.firstChild,j===i?'?':keyName(keys[j]),30,false); b.setAttribute('aria-label',(j+1)+'P 按鍵 '+keyName(keys[j])) });
-  $('start').disabled=keys.includes('');
-  hint(i<0?(keys.includes('')?'點格子設定按鍵':'點格子可以換按鍵'):'請按 '+(i+1)+'P 要用的按鍵');
+  asking=i; slots.forEach((b,j)=>{ b.classList.toggle('wait',j===i); letters(b.firstChild,j===i?'?':keyName(keys[j]),30,false); b.setAttribute('aria-label',teamName(j)+' 按鍵 '+keyName(keys[j])) });
+  $('start').disabled=!touch&&keys.includes('');
+  hint(touch?'點名稱可以自訂隊名':i<0?(keys.includes('')?'點格子設定按鍵':'點名稱改隊名，點格子換按鍵'):'請按「'+teamName(i)+'」要用的按鍵');
 }
 function setKey(c){
   if(c==='Escape') return ask(-1); if(!c||!keyName(c)) return hint('這個鍵不能用，請換一個');
-  const i=asking, j=keys.indexOf(c); if(j>=0&&j!==i&&!keys[i]) return hint('這個鍵 '+(j+1)+'P 已經用了'); if(j>=0) keys[j]=keys[i]; keys[i]=c;      // changing to a taken key swaps the two players
+  const i=asking, j=keys.indexOf(c); if(j>=0&&j!==i&&!keys[i]) return hint('這個鍵「'+teamName(j)+'」已經用了'); if(j>=0) keys[j]=keys[i]; keys[i]=c;      // changing to a taken key swaps the two players
   try{ localStorage.setItem('keys4p',JSON.stringify(keys)) }catch(e){} slots[i].blur(); ask(keys.indexOf(''));      // on to the next player without a key
 }
 letters($('ask'),'選擇遊玩人數',38); ask(-1);
 title.addEventListener('click',e=>{ if(e.target.closest('button')) play('click') }); $('again').addEventListener('click',()=>play('click'));
-$('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>touch?begin(4):step('keys');                         // last time's keys are already filled in
+$('play').onclick=()=>step('pick'); $('p1').onclick=()=>begin(1); $('p4').onclick=()=>step('keys');                         // last time's keys are already filled in
 $('help').onclick=()=>step('help');
-/* 4P 教學：每一行是一個步驟，「|」是螢幕窄的時候可以換行的地方 */
+/* 四人教學：每一行是一個步驟，「|」是螢幕窄的時候可以換行的地方 */
 const HELP=[touch?'每人一個畫面，|按自己的「加速」':'每人選一個按鍵，|當自己的加速鍵','按最多下的人|會最先降落目的地，|此人將獲得遊戲勝利'];
-letters($('how'),'4P 遊玩教學',38);
+letters($('how'),'四人遊玩教學',38);
 const keyPic=document.createElement('canvas');
 function drawKeys(){                             // the first picture shows the keys that are really set
   if(!keyPic.back) return; const g=keyPic.getContext('2d'), box=(col,x,y,w,h)=>{ g.fillStyle=col; g.fillRect(x,y,w,h) }; g.drawImage(keyPic.back,0,0);
   for(let i=0;i<4;i++){
     const t=touch?'加速':keyName(keys[i])||'?', c=document.createElement('canvas'); letters(c,t,t.length>1?14:18,false);
+    const bar=document.createElement('canvas'), bx=i*75+(i?2:0), bw=i?73:74; letters(bar,teamName(i),12,false); box(TEAM[i],bx,0,bw,18); box('#1c183e',bx,18,bw,2);
+    { const q=bar.getContext('2d'); q.globalCompositeOperation='source-in'; q.fillStyle='#fff'; q.fillRect(0,0,bar.width,bar.height); const z=Math.min(bar.width,bw-2); g.drawImage(bar,Math.round(bx+(bw-z)/2),Math.round(9-bar.height/2),z,bar.height) }
     const down=i%2, x=38+i*75, y=134+(down?3:0), w=Math.min(66,Math.max(33,c.width+8)), l=Math.round(x-w/2), e=down?4:7;
     box('#1c183e',l,y,w,27+e); box('#a8aebe',l+2,y+2,w-4,23+e); box('#ffffff',l+2,y+2,w-4,23); g.drawImage(c,Math.round(x-c.width/2),Math.round(y+13.5-c.height/2));
     if(down&&w<50) for(const s of [-1,1]) for(const [u,v] of [[4,3],[6,12],[4,21]]) box('#ffd75a',s<0?l-u-4:l+w+u-1,y+v,5,2);      // pressed
@@ -436,7 +452,7 @@ function drawKeys(){                             // the first picture shows the 
 }
 HELP.forEach((t,i)=>{
   const card=document.createElement('div'), im=new Image(), d=document.createElement('div'), q=document.createElement('p'), add=(o,x,k)=>{ const c=document.createElement('canvas'); if(k) c.className=k; letters(c,x,30,false); o.append(c) };
-  card.className='card'; im.src='media/help'+(i+1)+'.png?v=24'; im.alt=''; im.width=300; im.height=170; add(d,String(i+1),'no'); for(const x of t.split('|')) add(q,x); d.append(q); if(i) card.append(im,d); else { keyPic.className='pic'; keyPic.width=300; keyPic.height=170; im.onload=()=>{ keyPic.back=im; drawKeys() }; card.append(keyPic,d) } $('cards').append(card) });
+  card.className='card'; im.src='media/help'+(i+1)+'.png?v=25'; im.alt=''; im.width=300; im.height=170; add(d,String(i+1),'no'); for(const x of t.split('|')) add(q,x); d.append(q); if(i) card.append(im,d); else { keyPic.className='pic'; keyPic.width=300; keyPic.height=170; im.onload=()=>{ keyPic.back=im; drawKeys() }; card.append(keyPic,d) } $('cards').append(card) });
 $('hback').onclick=()=>step('pick'); $('back').onclick=()=>step('pick'); $('start').onclick=()=>begin(4);
 
 const who=c=>players.length===1?(c==='Space'||c==='Enter'?players[0]:null):players[keys.indexOf(c)];
