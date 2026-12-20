@@ -195,15 +195,15 @@ const GLYPH={'0':'01110 10001 10001 10001 10001 10001 01110','1':'00100 01100 00
 function cells(text,q){ let x=0; const out=[]; for(const c of text){ const rows=GLYPH[c].split(' '); rows.forEach((r,y)=>[...r].forEach((b,i)=>{ if(b==='1') out.push([(x+i)*q,y*q]) })); x+=rows[0].length+1 } return [out,(x-1)*q] }
 const KM_T=cells('88',4)[1], KM_W=4+KM_T+4+cells(',888',3)[1]+6+cells('km',3)[1]+4, SUM_W=cells('888',7)[1];      // room for 99,999 km and 999 taps
 function inked(g,list,rim=4){ for(const [col,e,drop] of [['#1c183e',rim,rim*2+1],['#b0b7c8',rim>3?1:0,rim>3?5:2],['#ffffff',rim>3?1:0,0]]){ g.fillStyle=col; for(const [i,j,q] of list) g.fillRect(i-e,j-e,q+e*2,q+e*2+drop) } }   // dark rim, grey thickness, white face
-function letters(c,text,size,rim=true,box=''){   // any text as hard-edged pixels; box = a key name in a white square after it
+function letters(c,text,size,rim=true,ink=''){   // any text as hard-edged pixels; ink = a team colour, with a white edge so it reads on the blue sky
   const font='900 '+size+'px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif', P=rim?6:1, g=c.getContext('2d',{willReadFrequently:true});
   const mask=(t,col)=>{ const m=document.createElement('canvas'), x=m.getContext('2d',{willReadFrequently:true}); x.font=font; m.width=Math.ceil(x.measureText(t).width)+2; m.height=Math.ceil(size*1.3); x.font=font; x.textBaseline='middle'; x.fillStyle=col; x.fillText(t,1,m.height/2); const d=x.getImageData(0,0,m.width,m.height); for(let i=3;i<d.data.length;i+=4) d.data[i]=d.data[i]>110?255:0; x.putImageData(d,0,0); return m };
-  const face=mask(text,rim?'#fff':'#14121e'), k=box&&mask(box,'#14121e'), kw=k?Math.max(k.width+12,size+8):0;
-  c.width=face.width+P*2+(k?kw+10:0); c.height=face.height+P*2;
+  const face=mask(text,ink||(rim?'#fff':'#14121e'));
+  c.width=face.width+P*2; c.height=face.height+P*2;
   if(rim){ const dark=mask(text,'#1c183e'); for(let y=-4;y<=6;y++) for(let x=-4;x<=4;x++) g.drawImage(dark,P+x,P+y-1) }
+  if(ink){ const white=mask(text,'#fff'); for(let y=-3;y<=3;y++) for(let x=-3;x<=3;x++) if(x*x+y*y<14) g.drawImage(white,P+x,P+y-1) }
   g.drawImage(face,P,P-1);
-  if(k){ const x=P*2+face.width+2, h=face.height-2; g.fillStyle='#1c183e'; g.fillRect(x-4,P-4,kw+8,h+8); g.fillStyle='#fff'; g.fillRect(x,P,kw,h); g.drawImage(k,Math.round(x+(kw-k.width)/2),P-1) }
-  c.setAttribute('role','img'); c.setAttribute('aria-label',text+(box?' '+box:''));
+  c.setAttribute('role','img'); c.setAttribute('aria-label',text);
 }
 
 /* ---- sound: everything is made here, no sound files ---- */
@@ -254,7 +254,7 @@ class Player{
     el.innerHTML=`<canvas class="view" width="534" height="949"></canvas><canvas class="flame" width="374" height="338"></canvas><div class="black"></div><div class="info"><img src="media/w_lead.png" alt="領先"><canvas class="tag"></canvas><canvas class="km" width="${KM_W}" height="42" role="img" aria-label="飛行公里數"></canvas></div><canvas class="sum" width="534" height="80" role="img"></canvas><canvas class="word" width="380" height="168"></canvas><button class="btn push off" data-label="go">加速</button>`;
     for(const k of ['view','flame','km','sum','word','tag','push']) this[k]=el.querySelector('.'+k); this.badge=el.querySelector('.info');
     this.pen=this.view.getContext('2d'); this.fp=this.flame.getContext('2d'); this.rocket=SKIN['rocket'+(i+1)]; this.paint=SKIN['paint'+(i+1)]; this.pen.drawImage(poster,0,0,534,949); this.tint(0); this.reset();      // in its own colour from the very first picture
-    if(n===4) letters(this.tag,teamName(i),34,true,touch?'':keyName(keys[i])); this.badge.style.setProperty('--W',KM_W+(n===4?Math.round(this.tag.width/this.tag.height*42)+5:0));
+    if(n===4) letters(this.tag,teamName(i),34,true,TEAM[i]); this.badge.style.setProperty('--W',KM_W+(n===4?Math.round(this.tag.width/this.tag.height*42)+5:0));
     this.push.addEventListener('pointerdown',e=>{ if(e.button===0) press(this) });
     for(const t of ['pointerup','pointercancel','pointerleave']) this.push.addEventListener(t,()=>this.up());
     this.push.addEventListener('contextmenu',e=>e.preventDefault());
