@@ -163,7 +163,7 @@ const SKIN={}; for(const i of [1,2,3,4]) SKIN['rocket'+i]=new Image(), SKIN['pai
 const fire=new Image(), cap=new Image(), wTap=new Image(), wTimes=new Image(), wWin=new Image(), poster=new Image(), smoke=new Image(), spark=new Image();
 const HX=65, HY=787, HW=392, HH=136;      // smoke.png: 23 frames of the launch pad smoke, small to large
 const SX=160, SY=779, SW=206, SH=112;      // spark.png: 12 frames of the engines catching fire, then a 20-frame loop
-let painted; const ready=()=>painted??=Promise.all(Object.entries({poster,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=14'))).catch(e=>{ painted=null; throw e });      // launch pad and the four rockets, needed before anything else
+let painted; const ready=()=>painted??=Promise.all(Object.entries({poster,...SKIN}).map(([n,i])=>pic(i,'media/'+n+'.png?v=19'))).catch(e=>{ painted=null; throw e });      // launch pad and the four rockets, needed before anything else
 async function load(){
   failed=false; note('載入中 0%');
   try{
